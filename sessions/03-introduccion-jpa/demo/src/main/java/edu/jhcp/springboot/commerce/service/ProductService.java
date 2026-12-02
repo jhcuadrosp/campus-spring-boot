@@ -6,6 +6,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Optional;
+import java.math.BigDecimal;
 
 @Service
 public class ProductService {
@@ -27,5 +28,13 @@ public class ProductService {
     public Optional<Product> findById(Long id) {
         // Optional vacío indica que no hay producto; no llamar get() sin comprobarlo.
         return productRepository.findById(id);
+    }
+
+    public List<Product> findAvailableProducts() {
+        return productRepository.findAvailableProducts();
+    }
+
+    public List<Product> findProductsWithMaxPrice(BigDecimal maxPrice) {
+        return productRepository.findProductsWithMaxPrice(maxPrice);
     }
 }

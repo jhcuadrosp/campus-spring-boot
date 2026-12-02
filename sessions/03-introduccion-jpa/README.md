@@ -11,6 +11,7 @@ La tienda necesita consultar productos y conocer su categoría sin mantener los 
 - Explicar la identidad persistente y la relación categoría 1:N productos.
 - Recorrer HTTP → controller → service → repository → MySQL.
 - Consultar un producto por parámetro de ruta y filtrar por parámetro de consulta.
+- Comparar una consulta derivada, una JPQL de productos disponibles y una SQL nativa por precio máximo.
 
 ## Prerrequisitos y alcance
 
@@ -29,12 +30,11 @@ Seguir **Problema → Análisis → Diseño → Implementación → Pruebas → 
 | Problema, modelo y ejecución de scripts | 10 |
 | Conexión y configuración en IntelliJ | 5 |
 | Entidades, relación y repositorio | 15 |
-| Servicio y consultas GET | 15 |
+| Servicio, consultas GET y comparación JPQL/SQL nativo | 20 |
 | Pruebas, depuración y mejora | 10 |
-| Margen para avanzar en labs | 5 |
 | **Bloque práctico total** | **60** |
 
-La demo se estima en 55 minutos con herramientas preparadas. Si requiere los 60 minutos, los labs se continúan en casa; no se exige terminarlos en clase.
+La demo ampliada se estima en 60 minutos con herramientas preparadas. Si termina antes, el margen se usa para labs; lo pendiente se continúa en casa.
 
 ## Material y criterios de aceptación
 

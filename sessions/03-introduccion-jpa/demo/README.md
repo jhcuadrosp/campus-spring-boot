@@ -1,6 +1,6 @@
 # Demo — Commerce API con JPA y MySQL
 
-Proyecto independiente implementado. Java 21, Spring Boot **4.1.2**, Maven 3 y paquete **edu.jhcp.springboot.commerce**. Tiempo previsto: 55 minutos, incluyendo pruebas y depuración. El margen del bloque de 60 minutos se usa para labs y puede ser cero.
+Proyecto independiente implementado. Java 21, Spring Boot **4.1.2**, Maven 3 y paquete **edu.jhcp.springboot.commerce**. Tiempo previsto: 60 minutos, incluyendo la comparación de consultas, pruebas y depuración. Los labs se avanzan solo si queda tiempo; pueden continuarse en casa.
 
 ## Problema → Análisis → Diseño
 
@@ -84,7 +84,7 @@ Abrir ProductRepository:
 - findByCategory_IdOrderByIdAsc recorre la propiedad category.id y ordena por id; el guion bajo separa las propiedades. Spring Data deriva la consulta del nombre.
 - Aunque JpaRepository también ofrece métodos de escritura, esta demo solo utiliza lectura.
 
-## 4. Servicio y parámetros GET (15 minutos)
+## 4. Servicio, parámetros GET y comparación de consultas (20 minutos)
 
 Abrir ProductService y ProductController. Ambos reciben sus colaboradores mediante constructor único; @Autowired no es obligatorio en ese constructor.
 
@@ -121,6 +121,55 @@ El detalle del producto 1 debe representar:
 El precio puede visualizarse como 89.9 según el visor; es el mismo valor numérico. El listado inicial tiene seis productos; categoría 2 contiene los IDs 3 y 4.
 
 Aquí se devuelven entidades directamente para observar el mapeo. Desde sesión 05 se separará el contrato HTTP mediante DTO. No agregar POST, PUT, PATCH ni DELETE todavía.
+
+### Dos ejemplos adicionales: JPQL y SQL nativo
+
+Abrir ProductRepository y comparar sus tres métodos. Todos pertenecen a Spring Data JPA; cambia cómo se expresa la consulta. ProductService delega en el repositorio y ProductController expone las nuevas rutas, conservando la inyección por constructor.
+
+| Forma | Dónde se expresa la condición | Nombres utilizados |
+| --- | --- | --- |
+| Derivada | En findByCategory_IdOrderByIdAsc | Propiedades Java: category.id |
+| JPQL | En @Query, sin nativeQuery=true | Entidad Product y atributos Java |
+| SQL nativo | En @Query con nativeQuery=true | Tabla products y columnas SQL |
+
+**Ejemplo JPQL: productos disponibles.** El método findAvailableProducts() tiene esta consulta:
+
+```sql
+SELECT p FROM Product p WHERE p.available = true ORDER BY p.id
+```
+
+1. Product es el nombre de la entidad Java, no el nombre de la tabla.
+2. p es un alias; p.available y p.id son atributos de la entidad.
+3. SELECT p pide objetos Product. Hibernate convierte la consulta en SQL.
+4. Consultar GET http://localhost:8080/api/products/available. Con la semilla devuelve los IDs **1, 3, 4 y 5**, ordenados por ID; excluye Mouse y Disco externo porque no están disponibles.
+
+**Ejemplo SQL nativo: precio máximo inclusivo.** El método findProductsWithMaxPrice(BigDecimal maxPrice) utiliza @Query con nativeQuery=true:
+
+```sql
+SELECT p.id, p.name, p.price, p.available, p.category_id
+FROM products p
+WHERE p.price <= :maxPrice
+ORDER BY p.id
+```
+
+1. products es la tabla real y category_id es una columna SQL. Aquí no se escribe Product ni p.category.id.
+2. Seleccionamos todas las columnas necesarias para reconstruir Product, incluida la FK de Category.
+3. **@Param("maxPrice")**, en el repositorio, vincula el argumento Java con **:maxPrice**. El valor se pasa como parámetro, no concatenando texto SQL.
+4. **@RequestParam("maxPrice")**, en el controller, obtiene el valor de la URL y Spring lo convierte a BigDecimal. Las dos anotaciones actúan en capas diferentes.
+5. Consultar GET http://localhost:8080/api/products/by-price?maxPrice=100. Con la semilla devuelve los IDs **1, 2 y 5**. Este filtro considera el precio, incluida la igualdad; no filtra por disponibilidad.
+
+| Petición GET | Resultado esperado con la semilla |
+| --- | --- |
+| /api/products/by-price?maxPrice=89.90 | 200; IDs 1, 2 y 5; incluye el precio exacto 89.90 |
+| /api/products/by-price?maxPrice=0 | 200; [] |
+| /api/products/by-price | 400; falta el parámetro obligatorio |
+| /api/products/by-price?maxPrice=abc | 400; no es un número decimal |
+
+Usar punto decimal en la URL y dejar el body vacío. Un precio negativo también se procesa como filtro y no encuentra productos en la semilla; aún no implementamos validación de negocio. Ambas consultas retornan listas, con 200 y [] si no hay coincidencias. Las rutas fijas /available y /by-price se distinguen de /{id}.
+
+Para explicar en clase: «Spring Data JPA ofrece el repositorio; JPQL habla de entidades y SQL nativo habla de tablas. En ambos casos obtenemos objetos Product». SQL nativo puede depender del motor de base de datos; JPQL se expresa sobre el modelo de entidades.
+
+Como depuración, comparar Product frente a products y comprobar que @Param coincide exactamente con :maxPrice. Observar el SQL en la consola. Estos ejemplos amplían la demo y no sustituyen los ejercicios de los labs.
 
 ## 5. Pruebas → Depuración → Mejora (10 minutos)
 
@@ -165,11 +214,11 @@ Detener con Stop en IntelliJ o Ctrl+C en terminal. La base permanece en MySQL; n
 
 | Comando, desde demo | Qué comprueba |
 | --- | --- |
-| mvn verify | 9 pruebas aisladas de servicio y HTTP, y empaquetado; no requiere MySQL |
-| mvn -Pmysql-it verify | Las anteriores y 4 pruebas de integración contra MySQL real con los scripts y variables preparados |
+| mvn verify | 12 pruebas aisladas de servicio y HTTP, y empaquetado; no requiere MySQL |
+| mvn -Pmysql-it verify | Las anteriores y 7 pruebas de integración contra MySQL real con los scripts y variables preparados |
 
 Las pruebas aisladas usan colaboradores simulados y no demuestran que la base funcione. El perfil mysql-it abre un servidor HTTP en un puerto libre y verifica mapeo, relación, consulta derivada, detalle HTTP y ausencia de resultados. No escribe filas. Los datos semilla deben conservarse para esas pruebas.
 
-Verificación realizada: ambos comandos finalizaron con BUILD SUCCESS usando JDK 21, Maven Bundled 3.9.11 y MySQL 8.4.11; 9 pruebas aisladas y 4 de integración sin fallos. Las herramientas de pruebas están disponibles como apoyo docente; los labs no exigen dominar Mockito.
+Verificación de la ampliación: mvn -o -B -ntp -Pmysql-it verify finalizó con BUILD SUCCESS usando JDK 21, Maven Bundled 3.9.11 y MySQL 8.4.11; 12 pruebas aisladas y 7 de integración sin fallos. Se utilizó la caché Maven local existente. Se verificaron JPQL, SQL nativo, el límite inclusivo de precio y las nuevas rutas. El caso vacío de disponibles se comprueba con un servicio simulado; la consulta nativa sin coincidencias se verifica también contra MySQL, sin modificar datos. Las herramientas de pruebas están disponibles como apoyo docente; los labs no exigen dominar Mockito.
 
 Continuar con los [laboratorios](../labs/README.md).

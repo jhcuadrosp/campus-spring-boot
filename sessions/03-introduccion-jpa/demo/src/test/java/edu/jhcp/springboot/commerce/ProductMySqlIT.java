@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import java.net.URI;
+import java.math.BigDecimal;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -49,6 +50,40 @@ class ProductMySqlIT {
     void distinguishesMissingProductFromEmptyCategory() throws Exception {
         assertEquals(404, get("/api/products/9223372036854775807").statusCode());
         var response = get("/api/products?categoryId=9223372036854775807");
+        assertEquals(200, response.statusCode());
+        assertEquals("[]", response.body());
+    }
+
+    @Test
+    void jpqlReturnsOnlyAvailableProducts() throws Exception {
+        var products = repository.findAvailableProducts();
+        assertFalse(products.isEmpty());
+        assertTrue(products.stream().allMatch(product -> product.isAvailable()));
+        assertTrue(products.stream().anyMatch(product -> product.getId().equals(1L)));
+        assertFalse(products.stream().anyMatch(product -> product.getId().equals(2L)));
+        var response = get("/api/products/available");
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("Teclado"));
+        assertFalse(response.body().contains("Mouse"));
+    }
+
+    @Test
+    void nativeQueryIncludesTheExactPriceBoundaryAndMapsCategory() throws Exception {
+        var products = repository.findProductsWithMaxPrice(new BigDecimal("89.90"));
+        assertFalse(products.isEmpty());
+        assertTrue(products.stream().allMatch(product -> product.getPrice().compareTo(new BigDecimal("89.90")) <= 0));
+        var keyboard = products.stream().filter(product -> product.getId().equals(1L)).findFirst().orElseThrow();
+        assertEquals(1L, keyboard.getCategory().getId());
+        var response = get("/api/products/by-price?maxPrice=89.90");
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("Teclado"));
+        assertFalse(response.body().contains("Parlante"));
+    }
+
+    @Test
+    void nativeQueryReturnsAnEmptyListBelowAllSeedPrices() throws Exception {
+        assertTrue(repository.findProductsWithMaxPrice(BigDecimal.ZERO).isEmpty());
+        var response = get("/api/products/by-price?maxPrice=0");
         assertEquals(200, response.statusCode());
         assertEquals("[]", response.body());
     }

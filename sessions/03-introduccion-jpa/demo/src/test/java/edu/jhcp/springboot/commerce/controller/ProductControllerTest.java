@@ -72,4 +72,30 @@ class ProductControllerTest {
         mvc.perform(post("/api/products")).andExpect(status().isMethodNotAllowed());
         verifyNoInteractions(service);
     }
+
+    @Test
+    void routesAvailableProductsAndAllowsEmptyResults() throws Exception {
+        when(service.findAvailableProducts()).thenReturn(List.of(product), List.of());
+        mvc.perform(get("/api/products/available")).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].available").value(true));
+        mvc.perform(get("/api/products/available")).andExpect(status().isOk())
+            .andExpect(content().json("[]"));
+        verify(service, times(2)).findAvailableProducts();
+    }
+
+    @Test
+    void bindsDecimalPriceAndReturnsProducts() throws Exception {
+        when(service.findProductsWithMaxPrice(new BigDecimal("89.90"))).thenReturn(List.of(product));
+        mvc.perform(get("/api/products/by-price").param("maxPrice", "89.90"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].name").value("Teclado"));
+        verify(service).findProductsWithMaxPrice(new BigDecimal("89.90"));
+    }
+
+    @Test
+    void rejectsMissingOrInvalidPrice() throws Exception {
+        mvc.perform(get("/api/products/by-price")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/products/by-price").param("maxPrice", "abc"))
+            .andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
+    }
 }
