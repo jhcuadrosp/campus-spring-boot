@@ -1,83 +1,103 @@
 # Laboratorios — Sesión 03
 
-Tres ejercicios sobre la **misma demo de la sesión**, sin crear otro proyecto. Se entregan enunciados, no soluciones. Practicar en el tiempo restante del bloque de 60 minutos y continuar en casa; el docente indicará la fecha de entrega.
+Tres retos complementarios sobre la **misma demo de sesión 03**, sin otro proyecto ni nuevas entidades. Estos enunciados no incluyen soluciones. Trabajar en los minutos restantes del bloque práctico de 60 minutos y continuar en casa; el docente indicará el plazo.
 
-## Lo aprendido
+## Punto de partida y diferencia con la clase
 
-JPA mapea objetos a tablas; Hibernate implementa ese trabajo y Spring Data JPA proporciona el repositorio. Product referencia una Category mediante @ManyToOne y una FK. Controller y service usan inyección por constructor. Los GET consultan MySQL sin body: @PathVariable identifica un recurso y @RequestParam permite filtrar.
+En clase se implementaron listado, detalle por ID, filtro por categoryId, JPQL de productos disponibles y SQL nativo de precio máximo. Los labs agregan **otras consultas**, aprovechando Product y Category.
 
-Preparar la [demo](../demo/README.md) y ejecutar schema.sql y data.sql antes de comenzar. Conservar los datos semilla de IDs 1–6 y las categorías 1–3. No incorporar HTTP de escritura, relaciones bidireccionales, DTO, seguridad ni librerías adicionales.
+| Lab | Capacidad nueva | Técnica |
+| --- | --- | --- |
+| 1 | Buscar productos por nombre exacto | Consulta derivada |
+| 2 | Buscar productos por nombre de categoría | JPQL y navegación de la relación |
+| 3 | Buscar productos dentro de un rango de precios | SQL nativo con dos parámetros |
 
-## Lab 1 — Del registro SQL al JSON (básico, 15–20 minutos)
+Preparar la [demo](../demo/README.md) y sus scripts en commerce_s03. Conservar las categorías 1–3 y productos 1–6. Usar datos ficticios; no agregar POST, PUT, DELETE, DTO, seguridad, dependencias ni relaciones bidireccionales.
 
-**Problema:** el equipo de catálogo quiere comprobar que los productos publicados coinciden con los almacenados.
+Los tres ejercicios amplían **ProductRepository, ProductService y ProductController**. No es necesario crear clases. Mantener DI por constructor y las rutas existentes. Seguir **Problema → Análisis → Diseño → Implementación → Pruebas → Depuración → Mejora**.
 
-**Análisis y diseño:** escoger un producto semilla y predecir dónde aparece cada columna en el JSON. ¿category_id se convierte en un número aislado o en un objeto Category?
+## Lab 1 — Buscar un producto por su nombre (básico, 15–20 minutos)
 
-**Tareas:**
+**Problema:** un vendedor conoce el nombre del artículo, pero no su ID.
 
-1. Consultar el producto y su categoría en Workbench usando SQL conocido.
-2. Obtenerlo por su ID en el navegador o cliente HTTP.
-3. Elaborar una tabla columna SQL → atributo Java → dato JSON para ID, nombre, precio, disponibilidad y categoría.
-4. Reiniciar la aplicación y repetir la consulta para comprobar persistencia.
-5. Identificar qué entidad contiene @JoinColumn y explicar por qué.
-
-**Pruebas:** el producto 1 devuelve 200, nombre Teclado y categoría Periféricos. Consultar además un ID inexistente y registrar el 404. No modificar datos para provocar este caso.
-
-**Depuración:** si el valor difiere, revisar primero la base seleccionada y la URL, antes de cambiar el mapeo. **Mejora:** añadir comentarios explicativos propios en Product sobre la diferencia entre PK y FK.
-
-## Lab 2 — Identificador y ausencia (básico, 15–20 minutos)
-
-**Problema:** soporte necesita distinguir un producto inexistente de una URL mal escrita.
-
-**Análisis y diseño:** predecir cuáles peticiones llegan a findById y cuáles son rechazadas antes. Dibujar el recorrido controller → service → repository.
+**Análisis y diseño:** el nombre no es único; la respuesta debe ser una lista, aunque encuentre un solo registro.
 
 **Tareas:**
 
-1. Ejecutar las peticiones de la tabla y registrar estado, cuerpo y explicación.
-2. Colocar un breakpoint en el controller; observar el valor de id.
-3. Seguir Optional para un ID existente y uno inexistente; explicar por qué se comprueba isPresent antes de get.
-4. Escribir una instrucción breve para soporte que permita corregir una URL inválida.
+1. En **ProductRepository**, declarar **findByNameOrderByIdAsc**, que reciba String name y devuelva List<Product>. Utilizar una consulta derivada, sin @Query.
+2. En **ProductService**, crear **findProductsByName** para delegar esa búsqueda.
+3. En **ProductController**, crear un método con **@GetMapping("/by-name")** y **@RequestParam("name")** obligatorio.
+4. Exponer GET **/api/products/by-name?name=Teclado**. Retornar la lista del servicio, sin construir respuestas fijas.
+5. Comparar el resultado con una consulta SQL escrita por ti en Workbench.
+6. Añadir un comentario que explique por qué no se retorna un único Product.
 
-| Entrada GET | Resultado esperado con la semilla |
+| Petición GET | Resultado esperado con la semilla |
 | --- | --- |
-| /api/products/3 | 200; producto Audífonos |
-| /api/products/999 | 404; sin cuerpo |
-| /api/products/abc | 400; conversión inválida |
-
-No se exige un formato específico para el cuerpo del 400; el manejo global de errores se estudiará después.
-
-**Depuración:** anotar en cuál caso no se alcanza el breakpoint y por qué. **Mejora:** proponer un mensaje más útil para soporte, solo como explicación documental.
-
-## Lab 3 — Categorías y consultas derivadas (intermedio, 25–30 minutos)
-
-**Problema:** el catálogo necesita comprobar la clasificación de los productos y ofrecer una búsqueda adicional sencilla.
-
-**Análisis y diseño:** partir del filtro por categoryId explicado en clase. Antes de programar, identificar qué cambia para buscar productos por coincidencia exacta de nombre.
-
-**Tareas:**
-
-1. Probar el filtro de categorías 1, 2, 3 y 999; contrastar los IDs con una consulta SQL.
-2. Explicar la diferencia entre /api/products/2 y /api/products?categoryId=2.
-3. Incorporar una consulta derivada por igualdad de name, siguiendo la convención findBy + nombre de propiedad vista en clase.
-4. Conectar esa consulta a un método de servicio y a un GET /api/products/by-name?name=Teclado. Mantener el listado y los filtros existentes.
-5. Devolver una lista: puede haber nombres repetidos. Elegir nombres de variables explícitos y mantener DI por constructor.
-
-| Entrada GET | Resultado esperado con la semilla |
-| --- | --- |
-| /api/products?categoryId=2 | 200; IDs 3 y 4, ambos con categoría 2 |
-| /api/products?categoryId=999 | 200; [] |
-| /api/products/by-name?name=Teclado | 200; lista con el producto 1 |
+| /api/products/by-name?name=Teclado | 200; lista con ID 1 |
+| /api/products/by-name?name=Mouse | 200; lista con ID 2 |
 | /api/products/by-name?name=ProductoInexistente | 200; [] |
+| /api/products/by-name | 400; falta el parámetro |
 
-La igualdad de texto sigue las reglas de comparación de MySQL; no se exige distinguir mayúsculas o acentos. No usar consultas por fragmentos ni SQL nativo.
+La comparación sigue las reglas de texto de MySQL; no se exige distinguir mayúsculas ni acentos. Un nombre inexistente no provoca 404 porque se busca en una colección.
 
-**Pistas:** el nombre del método usa el atributo Java, no el nombre de una variable de URL. Un resultado vacío no es una excepción. Si el mapeo de la nueva URL falla, revisar la ruta y @RequestParam.
+**Depuración:** revisar que el nombre del método corresponda a la propiedad Java name. **Mejora:** explicar qué devolvería la API si hubiera dos productos con el mismo nombre, sin modificar la semilla.
 
-**Depuración:** documentar un error de nombre de propiedad o parámetro y su corrección. **Mejora:** explicar por qué una lista es adecuada cuando dos productos pueden tener el mismo nombre.
+## Lab 2 — Consultar por nombre de categoría (intermedio, 20–30 minutos)
+
+**Problema:** el encargado quiere ver los productos de Audio sin conocer el ID de esa categoría.
+
+**Análisis y diseño:** Product tiene una propiedad category que referencia Category; esta última tiene name. Diferenciar navegar esa relación en JPQL de usar category_id en SQL.
+
+**Tareas:**
+
+1. En **ProductRepository**, declarar **findProductsByCategoryName**, con parámetro String categoryName y retorno List<Product>.
+2. Anotarlo con **@Query** para escribir una consulta **JPQL** que seleccione productos cuyo nombre de categoría coincida con el recibido. Ordenar por ID del producto.
+3. Utilizar un parámetro nombrado y **@Param("categoryName")**. Escribir la consulta tú mismo usando la entidad Product y la ruta de atributos category.name.
+4. Agregar **findProductsByCategoryName** en el servicio y delegar al repositorio.
+5. Crear en el controller un GET **/api/products/by-category-name?name=Audio**, con **@RequestParam("name")**.
+6. Comprobar que cada resultado incluya su categoría y contrastarlo con un JOIN escrito por ti en Workbench.
+
+| Petición GET | Resultado esperado con la semilla |
+| --- | --- |
+| /api/products/by-category-name?name=Audio | 200; IDs 3 y 4 |
+| /api/products/by-category-name?name=Almacenamiento | 200; IDs 5 y 6 |
+| /api/products/by-category-name?name=CategoriaInexistente | 200; [] |
+| /api/products/by-category-name | 400 |
+
+**Pistas:** @RequestParam obtiene name desde HTTP; @Param vincula categoryName dentro de la consulta. No tienen que llamarse igual entre capas, pero cada anotación debe coincidir con el nombre que utiliza en su propia capa. JPQL utiliza nombres Java, no products ni category_id.
+
+**Depuración:** observar el SQL generado y comprobar que el filtro realmente se aplica a la categoría. **Mejora:** explicar por qué este ejercicio no requiere agregar una colección de productos dentro de Category.
+
+## Lab 3 — Catálogo dentro de un presupuesto (intermedio, 25–30 minutos)
+
+**Problema:** un comprador desea artículos cuyo precio esté entre un mínimo y un máximo.
+
+**Análisis y diseño:** el filtro incluye ambos extremos y considera todos los productos, disponibles o no. Se devuelve una lista ordenada por ID.
+
+**Tareas:**
+
+1. En **ProductRepository**, declarar **findProductsInPriceRange** con dos argumentos BigDecimal: minPrice y maxPrice; retorno List<Product>.
+2. Anotar el método con **@Query**, habilitar **nativeQuery=true** y escribir SQL que seleccione las columnas necesarias para reconstruir Product, incluida category_id.
+3. Aplicar un límite inferior y uno superior inclusivos; vincular los argumentos con **@Param("minPrice")** y **@Param("maxPrice")**. No concatenar valores en SQL.
+4. Agregar el método correspondiente en el servicio.
+5. Exponer **GET /api/products/by-price-range?minPrice=40&maxPrice=100**, con dos **@RequestParam** obligatorios de tipo BigDecimal.
+6. Comparar las respuestas con SQL en Workbench y verificar que los endpoints de clase sigan funcionando.
+
+| Petición GET | Resultado esperado con la semilla |
+| --- | --- |
+| /api/products/by-price-range?minPrice=40&maxPrice=100 | 200; IDs 1 y 2 |
+| /api/products/by-price-range?minPrice=89.90&maxPrice=89.90 | 200; ID 1, límites inclusivos |
+| /api/products/by-price-range?minPrice=500&maxPrice=600 | 200; [] |
+| /api/products/by-price-range?minPrice=100&maxPrice=40 | 200; [], ningún precio satisface ambas condiciones |
+| /api/products/by-price-range?minPrice=abc&maxPrice=100 | 400; conversión inválida |
+| /api/products/by-price-range?minPrice=40 | 400; falta maxPrice |
+
+Para este nivel, no agregar validación de negocio del orden de los límites ni un manejador de errores. El caso invertido se resuelve por la condición de búsqueda. Usar punto decimal y no enviar body.
+
+**Depuración:** si se excluyen los extremos, revisar los operadores de comparación; si falla el mapeo, revisar las columnas seleccionadas. **Mejora:** explicar la diferencia entre esta consulta nativa y la JPQL del lab 2.
 
 ## Entrega
 
-Entregar los cambios del lab 3 en la demo y un registro breve de los tres ejercicios: predicción, petición, resultado observado, explicación y un fallo corregido. No incluir credenciales, target/ ni archivos de IDE. Para reanudar en casa, anotar el último caso completado.
+Entregar cambios de los tres labs en la demo y un registro breve con: predicción, método y URL, estado HTTP, datos observados, SQL de contraste y un fallo diagnosticado con su corrección. No se exigen pruebas automatizadas nuevas. No incluir credenciales, target/ ni archivos de IDE.
 
-Aplicar la [rúbrica del curso](../../../README.md#evaluación-orientativa): cumplimiento 40 %, pruebas y evidencia 25 %, claridad 20 % y depuración/mejora 15 %. No se requiere generar otro proyecto, pruebas automatizadas nuevas ni una solución de referencia.
+Aplicar la [rúbrica del curso](../../../README.md#evaluación-orientativa): cumplimiento 40 %, pruebas y evidencia 25 %, claridad 20 % y depuración/mejora 15 %. Anotar el último paso completado para reanudar en casa.

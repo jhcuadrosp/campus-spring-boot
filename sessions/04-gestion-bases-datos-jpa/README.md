@@ -19,7 +19,7 @@ Al finalizar podrás:
 
 Haber trabajado las sesiones 02 y 03; comprender DI por constructor, JPA, MySQL y consultas GET. Tener JDK 21, Maven Bundled (Maven 3), MySQL 8 y Postman de escritorio preparados antes de la práctica.
 
-El CRUD completo es de **productos**. Las categorías están precargadas y se consultan mediante GET. Se conserva la relación unidireccional Product → Category y las consultas derivada, JPQL y nativa de la sesión anterior.
+En la demo, el CRUD completo es de **productos** y las categorías precargadas se consultan mediante GET. En los labs, los estudiantes agregan description a Category y completan su CRUD, protegiendo el borrado de categorías con productos. Estas ampliaciones son tareas propuestas, no soluciones incluidas. Se conserva la relación unidireccional Product → Category y las consultas derivada, JPQL y nativa de la sesión anterior.
 
 Se introduce un DTO de entrada sencillo, con getters y setters, sin Lombok ni mapeadores. La respuesta todavía utiliza Product como simplificación explícita. El diseño formal del contrato REST, DTO de salida y Bean Validation se profundizarán en sesión 05; el manejo global de errores, en sesión 07. No hay PATCH, autenticación, cascadas de borrado ni relaciones bidireccionales.
 

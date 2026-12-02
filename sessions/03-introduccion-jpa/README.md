@@ -40,7 +40,7 @@ La demo ampliada se estima en 60 minutos con herramientas preparadas. Si termina
 
 1. Seguir la [demo paso a paso](demo/README.md).
 2. Ejecutar [schema.sql](database/schema.sql) y después [data.sql](database/data.sql).
-3. Trabajar los [tres laboratorios](labs/README.md) sobre esta misma demo.
+3. Trabajar los [tres laboratorios](labs/README.md) sobre esta misma demo: búsqueda por nombre de producto, JPQL por nombre de categoría y SQL nativo por rango de precios. Son ampliaciones propuestas, no endpoints ya implementados.
 
 La semilla contiene tres categorías y seis productos. Deben funcionar el listado, el detalle por ID y el filtro por categoría. Un producto inexistente devuelve 404; una búsqueda sin coincidencias, 200 con []. Reiniciar la aplicación conserva los datos porque residen en MySQL.
 

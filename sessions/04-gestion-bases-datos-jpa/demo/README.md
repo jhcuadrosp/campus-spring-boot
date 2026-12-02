@@ -55,6 +55,12 @@ La configuración conserva ddl-auto=validate, spring.sql.init.mode=never y open-
 
 ### Preparar Postman
 
+**Preparar el acceso a localhost antes de clase.** Para esta guía recomendamos descargar e instalar la [aplicación Postman de escritorio](https://www.postman.com/downloads/). Ejecuta Postman y Spring Boot en el mismo equipo: localhost:8080 debe apuntar a tu aplicación local.
+
+Si prefieres usar **Postman en el navegador**, descarga e instala el [Postman Desktop Agent](https://www.postman.com/downloads/postman-agent/), mantenlo ejecutándose y selecciona **Desktop Agent** en el selector de agentes de Postman web antes de enviar las peticiones. Este enlace descarga el agente local, no la aplicación completa de Postman.
+
+**No selecciones Cloud Agent para esta demo:** envía las peticiones desde los servidores de Postman y no puede acceder al localhost de tu equipo. La aplicación de escritorio envía las peticiones localmente sin necesitar un agente adicional. Consulta las [diferencias oficiales entre agentes](https://learning.postman.com/docs/getting-started/basics/about-postman-agent/).
+
 Usaremos **Postman de escritorio** como cliente HTTP; IntelliJ sigue siendo el IDE. En Postman crear una petición HTTP, elegir método, escribir URL y pulsar Send. Para POST y PUT seleccionar **Body → raw → JSON** y comprobar Content-Type: application/json. Para GET y DELETE seleccionar Body: none. No se requiere autenticación: elegir No Auth.
 
 Puede utilizarse Insomnia enviando los mismos métodos, URLs, encabezados y cuerpos. La guía y colección de clase se concentran en Postman. La [documentación de Postman](https://learning.postman.com/docs/use/send-requests/create-requests/parameters) explica la selección de cuerpo JSON.
