@@ -6,7 +6,7 @@ Repositorio educativo universitario de **10 sesiones**, dirigido a estudiantes c
 
 ## Estado actual
 
-Las sesiones 01, 02 y 03 tienen demos Maven independientes y laboratorios documentados para practicar sobre la demo de cada sesión. Las demás sesiones están planificadas. El material público no incluye soluciones de laboratorios ni un pom.xml agregador en la raíz.
+Las sesiones 01, 02, 03 y 04 tienen demos Maven independientes y laboratorios documentados para practicar sobre la demo de cada sesión. Las demás sesiones están planificadas. El material público no incluye soluciones de laboratorios ni un pom.xml agregador en la raíz.
 
 ## Herramientas previstas
 
@@ -48,7 +48,7 @@ Conservar material inicial y soluciones separados, usar datos ficticios y docume
 
 ## Evolución de Commerce API
 
-Estado: sesiones 01, 02 y 03 implementadas en sus demos; las demás capacidades están planificadas.
+Estado: sesiones 01, 02, 03 y 04 implementadas en sus demos; las demás capacidades están planificadas.
 Caso transversal: un comercio necesita gestionar y publicar su catálogo, proteger su modificación y ejecutar la aplicación localmente.
 
 | Sesión | Incremento de Commerce API | Evidencia de aprendizaje |
@@ -68,7 +68,7 @@ Caso transversal: un comercio necesita gestionar y publicar su catálogo, proteg
 
 Cada sesión parte conceptualmente de la anterior, pero su futura demo será autosuficiente. Al preparar una nueva instantánea se copiará solamente la base necesaria, se documentará su procedencia y se validará de forma independiente. Un laboratorio nunca dependerá del build de otra sesión.
 
-Los criterios de cada fila orientan las pruebas; las demos de las sesiones 01, 02 y 03 están implementadas. El catálogo es el alcance obligatorio; pedidos, pagos y logística pueden discutirse como extensiones posteriores al curso.
+Los criterios de cada fila orientan las pruebas; las demos de las sesiones 01, 02, 03 y 04 están implementadas. El catálogo es el alcance obligatorio; pedidos, pagos y logística pueden discutirse como extensiones posteriores al curso.
 
 Cada README de sesión concreta objetivos, límites, actividades y comprobaciones acordes con el nivel de aprendizaje.
 
@@ -85,7 +85,7 @@ Monorepo con demos independientes y progresión conceptual compartida. Commerce 
 | 01 | arranque → WelcomeController → JSON de bienvenida | paquete base |
 | 02 | WelcomeController → WelcomeService mediante DI | controller, service |
 | 03 | GET → controller → service → repository → MySQL; Product referencia Category | entity, repository, controller, service |
-| 04 | servicio transaccional → repositorios de Product y Category | mismos paquetes, sin capa artificial adicional |
+| 04 | JSON → ProductRequest → servicio transaccional → repositorios de Product y Category | dto de entrada, controller, service, entity, repository |
 | 05 | HTTP → controller → service → repository → base de datos | controller, dto |
 | 06 | contrato OpenAPI describe la frontera HTTP existente | configuración documental solo si hace falta |
 | 07 | excepciones de negocio → manejador global → ProblemDetail | exception |
@@ -99,11 +99,11 @@ Los paquetes son decisiones futuras, no directorios vacíos que deban crearse ah
 
 Product representa identificador, nombre, precio y disponibilidad básica; Category agrupa productos desde sesión 03. Introducir cada atributo cuando tenga un criterio observable. La relación inicial es unidireccional desde Product a Category mediante ManyToOne; sesión 04 profundiza en relaciones y escrituras. No modelar pedidos, pagos o inventarios distribuidos para enseñar CRUD.
 
-El servicio coordina reglas y transacciones desde sesión 04; el repositorio resuelve acceso a datos. El controlador traduce HTTP sin asumir reglas de negocio. Los DTO desacoplan JSON y persistencia desde sesión 05. No añadir interfaces duplicadas, repositorios genéricos propios ni arquitectura hexagonal obligatoria.
+El servicio coordina reglas y transacciones desde sesión 04; el repositorio resuelve acceso a datos. El controlador traduce HTTP sin asumir reglas de negocio. En sesión 04, ProductRequest separa el JSON de entrada de la entidad; sesión 05 profundiza en DTO de salida y contrato HTTP. No añadir interfaces duplicadas, repositorios genéricos propios ni arquitectura hexagonal obligatoria.
 
 ### Decisiones de ejecución
 
-Sesión 01: creación desde IntelliJ con Spring Initializr y Spring Web, arranque, logs y endpoint básico de bienvenida. Sesión 02: servicio administrado e inyección de dependencias. Sesión 03: MySQL real, scripts manuales de esquema y datos sintéticos, validación del esquema y consultas GET por ID o categoría. No se usa H2 ni se insertan datos al arrancar. Sesión 04 profundizará en persistencia, relaciones, transacciones y CRUD. La configuración de conexión utiliza variables de entorno.
+Sesión 01: creación desde IntelliJ con Spring Initializr y Spring Web, arranque, logs y endpoint básico de bienvenida. Sesión 02: servicio administrado e inyección de dependencias. Sesión 03: MySQL real, scripts manuales de esquema y datos sintéticos, validación del esquema y consultas GET por ID o categoría. No se usa H2 ni se insertan datos al arrancar. Sesión 04 implementa CRUD de productos, DTO de entrada y transacciones con MySQL en commerce_s04; incluye una guía y colección Postman. La configuración de conexión utiliza variables de entorno.
 
 Sesiones 05–09: servidor embebido y API local. OpenAPI se mantiene alineado con respuestas y errores; en 08 se añade el esquema de autenticación y en 09 los permisos. No implementar un servidor de identidad completo: documentar el emisor didáctico y validar firma, expiración y claims pertinentes mediante bibliotecas mantenidas.
 
@@ -125,11 +125,11 @@ Usar [la plantilla de laboratorio](README.md#plantilla-de-laboratorio). Incluir 
 
 ### Material inicial y solución
 
-En sesiones 01, 02 y 03 se trabaja sobre la demo existente; el material público no contiene proyectos separados de inicio ni soluciones. Para otras sesiones, cuando se autorice implementar un laboratorio, labs/lab-NN-tema/README.md será el enunciado. starter/ contendrá un proyecto independiente, compilable, con trabajo pendiente claramente delimitado y sin implementaciones resueltas. Si se entregan pruebas inicialmente fallidas, declarar cuáles y por qué.
+En sesiones 01, 02, 03 y 04 se trabaja sobre la demo existente; el material público no contiene proyectos separados de inicio ni soluciones. Para otras sesiones, cuando se autorice implementar un laboratorio, labs/lab-NN-tema/README.md será el enunciado. starter/ contendrá un proyecto independiente, compilable, con trabajo pendiente claramente delimitado y sin implementaciones resueltas. Si se entregan pruebas inicialmente fallidas, declarar cuáles y por qué.
 
 solution/ será otro proyecto independiente, creado únicamente por solicitud explícita; contendrá la solución de referencia, pruebas y explicación de decisiones. No dependerá de starter/ ni de demos. Un prefijo de carpeta no controla acceso: si la solución debe permanecer reservada al docente, no publicarla en el repositorio visible a estudiantes hasta el momento indicado.
 
-La sesión 01 incluye cinco enunciados; las sesiones 02 y 03, tres cada una. Los laboratorios posteriores siguen en planificación.
+La sesión 01 incluye cinco enunciados; las sesiones 02, 03 y 04, tres cada una. Los laboratorios posteriores siguen en planificación.
 
 ### Trabajo y evidencia
 
@@ -178,7 +178,7 @@ campus-spring-boot/
             └── README.md
 ```
 
-La estructura de sesión se repite para los diez temas del recorrido. Cada demo aloja un proyecto Maven independiente cuando se implementa; los labs de las sesiones 01, 02 y 03 amplían la demo correspondiente. La sesión 03 añade database/schema.sql y database/data.sql junto a demo/ y labs/.
+La estructura de sesión se repite para los diez temas del recorrido. Cada demo aloja un proyecto Maven independiente cuando se implementa; los labs de las sesiones 01, 02, 03 y 04 amplían la demo correspondiente. Las sesiones 03 y 04 añaden database/schema.sql y database/data.sql junto a demo/ y labs/. La demo 04 incluye una colección Postman importable.
 ## Plantillas documentales
 
 ### Plantilla de demo
