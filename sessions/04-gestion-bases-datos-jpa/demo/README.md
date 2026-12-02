@@ -2,6 +2,20 @@
 
 Demo independiente de **Commerce API**, sesión 04. Java 21, Spring Boot **4.1.2**, Maven Bundled (Maven 3) e IntelliJ IDEA. Tiempo máximo: **60 minutos**, con ejecución, pruebas y depuración incluidas. Preparar MySQL y Postman antes de clase.
 
+## Página web integrada
+
+Al ejecutar DemoApplication, abrir **http://localhost:8080/**. Spring Boot sirve automáticamente index.html desde src/main/resources/static/. No abrir el HTML con doble clic ni con otro servidor: JavaScript consume rutas relativas /api en el mismo origen.
+
+Los archivos están separados: static/index.html contiene la estructura, static/css/styles.css el diseño y las animaciones, static/js/app.js las llamadas fetch y static/images/product-placeholder.svg la ilustración genérica. Los productos no tienen imágenes propias en el modelo. La tipografía externa es opcional; si no carga, se usa la fuente del sistema.
+
+La página permite listar, filtrar por categoría, mostrar disponibles o buscar por precio máximo. Son modos independientes, como los endpoints de la demo. El formulario Nuevo producto envía POST; Editar consulta el detalle y envía PUT con los cuatro campos de ProductRequest; Eliminar pide confirmación y envía DELETE sin cuerpo. Se conserva el filtro después de guardar: un producto puede dejar de aparecer si ya no coincide.
+
+Para clase: abrir las herramientas del navegador → Network, crear un producto propio y observar URL, método, cuerpo JSON y estado 201. Editarlo y verificar PUT/200; eliminarlo y verificar DELETE/204, seguido de GET/404 en Postman. El frontend comprueba campos básicos y muestra errores; el servicio sigue siendo responsable de validar. No hay autenticación: es una demo local, no una tienda lista para publicar.
+
+Comprobar que la conexión de la aplicación apunte a **commerce_s04** antes de escribir datos. Si tu configuración local apunta a commerce_s03, las acciones de esta página modificarían esa otra base. Puedes sobrescribirla desde los argumentos de ejecución con --spring.datasource.url=jdbc:mysql://localhost:3306/commerce_s04.
+
+El diseño se adapta a móvil, admite navegación por teclado y reduce las animaciones cuando el sistema solicita movimiento reducido. Los nombres recibidos de la API se insertan con textContent, sin interpretarlos como HTML.
+
 ## Problema → Análisis → Diseño
 
 El encargado de la tienda necesita crear y mantener productos. Ya conocemos Product, Category y las consultas de sesión 03. Ahora agregamos escritura, conservando el mismo modelo y una base independiente: **commerce_s04**.

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commerce — Catálogo</title>
+<link rel="stylesheet" href="/css/styles.css">
+<script src="/js/app.js" defer></script>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="/">C<span>◆</span>MMERCE</a><span class="tag">CATÁLOGO / EDICIÓN CAMPUS</span><button id="new-product" class="primary">＋ Nuevo producto</button></header>
+<main>
+<section class="hero"><div><p class="eyebrow">TECNOLOGÍA PARA TU DÍA A DÍA</p><h1>Tu próximo favorito.<br><span>A un clic de distancia.</span></h1><p class="intro">Explora accesorios, descubre nuevas posibilidades y administra tu catálogo en un solo lugar.</p></div><div class="hero-art" aria-hidden="true"><span>◆</span><small>COMMERCE<br>COLLECTION / 04</small></div></section>
+<section aria-labelledby="catalog-title">
+<div class="section-head"><div><p class="eyebrow">EXPLORA LA COLECCIÓN</p><h2 id="catalog-title">Nuestros productos</h2></div><p id="count">Conectando…</p></div>
+<form id="filters" class="filters">
+<label>Mostrar<select id="mode"><option value="all">Todo el catálogo</option><option value="category">Por categoría</option><option value="available">Solo disponibles</option><option value="price">Por precio máximo</option></select></label>
+<label id="category-filter" hidden>Categoría<select id="filter-category"></select></label>
+<label id="price-filter" hidden>Precio máximo<input id="max-price" type="number" min="0" step="0.01" placeholder="100.00"></label>
+<button class="primary" type="submit">Aplicar filtro ↗</button><button id="reset-filters" type="button" class="secondary">Restablecer</button>
+<button id="available-filter" type="button" class="secondary" aria-pressed="false">Solo disponibles</button>
+<button id="max-price-filter" type="button" class="secondary" aria-pressed="false">Precio máximo</button>
+<p class="filter-note">Selecciona un modo de búsqueda. Los filtros no se combinan.</p>
+</form>
+<p id="notice" role="status" aria-live="polite"></p>
+<div id="products" class="grid" aria-live="polite"></div>
+</section>
+<footer><span>Commerce API · <strong class="creator-brand">@JavierCuadrosTech</strong></span><span>Una tienda para aprender, crear y conectar.</span></footer>
+</main>
+<dialog id="editor" aria-labelledby="editor-title">
+<form id="product-form">
+<div class="dialog-head"><div><p class="eyebrow">GESTIONA TU CATÁLOGO</p><h2 id="editor-title">Nuevo producto</h2></div><button type="button" class="icon" data-close="editor" aria-label="Cerrar formulario">×</button></div>
+<input id="product-id" type="hidden">
+<label>Nombre<input id="name" required maxlength="120" autocomplete="off"></label>
+<div class="form-row"><label>Precio<input id="price" required type="number" min="0" max="99999999.99" step="0.01"></label><label>Categoría<select id="category" required></select></label></div>
+<label class="check"><input id="available" type="checkbox" checked> Disponible en el catálogo</label>
+<p id="form-error" class="error" role="alert"></p>
+<div class="actions"><button type="button" class="secondary" data-close="editor">Cancelar</button><button id="save" class="primary" type="submit">Guardar producto</button></div>
+</form>
+</dialog>
+<dialog id="confirmation" aria-labelledby="delete-title"><h2 id="delete-title">¿Eliminar producto?</h2><p id="delete-description"></p><p>Esta acción no se puede deshacer.</p><p id="delete-error" class="error" role="alert"></p><div class="actions"><button class="secondary" data-close="confirmation">Conservar</button><button id="confirm-delete" class="danger">Eliminar producto</button></div></dialog>
+<template id="card-template"><article class="card"><div class="visual"><img src="/images/product-placeholder.svg" alt="" width="300" height="190"><span class="badge"></span></div><div class="card-content"><p class="category-name"></p><h3></h3><p class="price"></p><div class="card-actions"><button class="secondary edit">Editar ↗</button><button class="remove" aria-label="Eliminar producto">Eliminar</button></div></div></article></template>
+</body></html>
