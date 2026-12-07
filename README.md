@@ -6,11 +6,13 @@ Repositorio educativo universitario de **10 sesiones**, dirigido a estudiantes c
 
 ## Estado actual
 
-Las sesiones 01, 02, 03, 04 y 05 tienen demos Maven independientes y laboratorios documentados para practicar sobre la demo de cada sesión. Las demás sesiones están planificadas. El material público no incluye soluciones de laboratorios ni un pom.xml agregador en la raíz.
+Las sesiones 01, 02, 03, 04, 05 y 06 tienen demos Maven independientes y laboratorios documentados para practicar sobre la demo de cada sesión. Las demás sesiones están planificadas. El material público no incluye soluciones de laboratorios ni un pom.xml agregador en la raíz.
 
 ## Herramientas previstas
 
 Java 21, Spring Boot **4.1.2**, Maven e IntelliJ IDEA Community o Ultimate. JUnit Jupiter **6.0.3**, administrado por Boot. Se mantiene el stack real de la sesión 01. En IntelliJ utilizar **Bundled (Maven 3)**; groupId edu.jhcp.springboot y paquete edu.jhcp.springboot.commerce.
+
+La sesión 06 incorpora springdoc-openapi **3.2.1** para generar OpenAPI y Swagger UI. Su [guía de demo](sessions/06-openapi-swagger/demo/README.md#ruta-docente-qué-abrir-y-en-qué-orden) explica el recorrido por clases y anotaciones.
 
 ## Recorrido
 
@@ -48,7 +50,7 @@ Conservar material inicial y soluciones separados, usar datos ficticios y docume
 
 ## Evolución de Commerce API
 
-Estado: sesiones 01, 02, 03, 04 y 05 implementadas en sus demos; las demás capacidades están planificadas.
+Estado: sesiones 01, 02, 03, 04, 05 y 06 implementadas en sus demos; las demás capacidades están planificadas.
 Caso transversal: un comercio necesita gestionar y publicar su catálogo, proteger su modificación y ejecutar la aplicación localmente.
 
 | Sesión | Incremento de Commerce API | Evidencia de aprendizaje |
@@ -68,7 +70,7 @@ Caso transversal: un comercio necesita gestionar y publicar su catálogo, proteg
 
 Cada sesión parte conceptualmente de la anterior, pero su futura demo será autosuficiente. Al preparar una nueva instantánea se copiará solamente la base necesaria, se documentará su procedencia y se validará de forma independiente. Un laboratorio nunca dependerá del build de otra sesión.
 
-Los criterios de cada fila orientan las pruebas; las demos de las sesiones 01, 02, 03, 04 y 05 están implementadas. El catálogo es el alcance obligatorio; pedidos, pagos y logística pueden discutirse como extensiones posteriores al curso.
+Los criterios de cada fila orientan las pruebas; las demos de las sesiones 01, 02, 03, 04, 05 y 06 están implementadas. El catálogo es el alcance obligatorio; pedidos, pagos y logística pueden discutirse como extensiones posteriores al curso.
 
 Cada README de sesión concreta objetivos, límites, actividades y comprobaciones acordes con el nivel de aprendizaje.
 
@@ -87,7 +89,7 @@ Monorepo con demos independientes y progresión conceptual compartida. Commerce 
 | 03 | GET → controller → service → repository → MySQL; Product referencia Category | entity, repository, controller, service |
 | 04 | JSON → ProductRequest → servicio transaccional → repositorios de Product y Category | dto de entrada, controller, service, entity, repository |
 | 05 | HTTP → controller → service → repository → base de datos | controller, dto |
-| 06 | contrato OpenAPI describe la frontera HTTP existente | configuración documental solo si hace falta |
+| 06 | contrato OpenAPI describe la frontera HTTP existente | config con metadatos; anotaciones en controller y dto |
 | 07 | excepciones de negocio → manejador global → ProblemDetail | exception |
 | 08 | validación JWT → autenticación → controller | security |
 | 09 | autenticación → autorización por rol → controller; CORS en frontera web | security y configuración CORS |
@@ -125,11 +127,11 @@ Usar [la plantilla de laboratorio](README.md#plantilla-de-laboratorio). Incluir 
 
 ### Material inicial y solución
 
-En sesiones 01, 02, 03, 04 y 05 se trabaja sobre la demo existente; el material público no contiene proyectos separados de inicio ni soluciones. Para otras sesiones, cuando se autorice implementar un laboratorio, labs/lab-NN-tema/README.md será el enunciado. starter/ contendrá un proyecto independiente, compilable, con trabajo pendiente claramente delimitado y sin implementaciones resueltas. Si se entregan pruebas inicialmente fallidas, declarar cuáles y por qué.
+En sesiones 01, 02, 03, 04, 05 y 06 se trabaja sobre la demo existente; el material público no contiene proyectos separados de inicio ni soluciones. Para otras sesiones, cuando se autorice implementar un laboratorio, labs/lab-NN-tema/README.md será el enunciado. starter/ contendrá un proyecto independiente, compilable, con trabajo pendiente claramente delimitado y sin implementaciones resueltas. Si se entregan pruebas inicialmente fallidas, declarar cuáles y por qué.
 
 solution/ será otro proyecto independiente, creado únicamente por solicitud explícita; contendrá la solución de referencia, pruebas y explicación de decisiones. No dependerá de starter/ ni de demos. Un prefijo de carpeta no controla acceso: si la solución debe permanecer reservada al docente, no publicarla en el repositorio visible a estudiantes hasta el momento indicado.
 
-La sesión 01 incluye cinco enunciados; las sesiones 02, 03, 04 y 05, tres cada una. Los laboratorios posteriores siguen en planificación.
+La sesión 01 incluye cinco enunciados; las sesiones 02, 03, 04, 05 y 06, tres cada una. Los laboratorios posteriores siguen en planificación.
 
 ### Trabajo y evidencia
 
@@ -178,7 +180,7 @@ campus-spring-boot/
             └── README.md
 ```
 
-La estructura de sesión se repite para los diez temas del recorrido. Cada demo aloja un proyecto Maven independiente cuando se implementa; los labs de las sesiones 01, 02, 03, 04 y 05 amplían la demo correspondiente. Las sesiones 03, 04 y 05 añaden database/schema.sql y database/data.sql junto a demo/ y labs/. Las demos 04 y 05 incluyen una colección Postman importable y una página web en static/.
+La estructura de sesión se repite para los diez temas del recorrido. Cada demo aloja un proyecto Maven independiente cuando se implementa; los labs de las sesiones 01, 02, 03, 04, 05 y 06 amplían la demo correspondiente. Las sesiones 03, 04, 05 y 06 añaden database/schema.sql y database/data.sql junto a demo/ y labs/. Las demos 04, 05 y 06 incluyen una colección Postman importable y una página web en static/.
 ## Plantillas documentales
 
 ### Plantilla de demo
