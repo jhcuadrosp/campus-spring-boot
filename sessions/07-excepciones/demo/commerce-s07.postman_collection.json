@@ -2,7 +2,7 @@
   "info": {
     "name": "Commerce API — Sesión 07 — Errores y ProblemDetail",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Ejecutar en orden con commerce_s07 preparada. POST guarda productId. DELETE disponible produce 409; PUT desactiva antes del DELETE definitivo. No usar IDs semilla."
+    "description": "Ejecutar en orden con commerce_s03 preparada. POST guarda productId. DELETE disponible produce 409; PUT desactiva antes del DELETE definitivo. No usar IDs semilla."
   },
   "auth": {
     "type": "noauth"

@@ -1,6 +1,6 @@
 # Laboratorios — Sesión 07
 
-Tres actividades complementarias sobre una copia de trabajo de la [demo](../demo/README.md). No incluyen soluciones ni otro proyecto inicial. Se mantienen Java 21, Boot 4.1.2, MySQL commerce_s07, DTO, validación y Swagger UI.
+Tres actividades complementarias sobre una copia de trabajo de la [demo](../demo/README.md). No incluyen soluciones ni otro proyecto inicial. Se mantienen Java 21, Boot 4.1.2, MySQL commerce_s03, DTO, validación y Swagger UI.
 
 En clase aprendimos a lanzar excepciones propias, manejarlas centralmente con @RestControllerAdvice y @ExceptionHandler, representar errores mediante ProblemDetail y distinguir 400, 404, 409 y 500. También comprobamos cómo la interfaz presenta detail y errors.
 
@@ -24,7 +24,7 @@ Este lab requiere tu CRUD de categorías y description de sesión 04, su adaptac
 
 ### Tareas
 
-1. Incorporar tu CRUD a la copia de trabajo de sesión 07; mantener commerce_s07 y adaptar el esquema para description sin borrar filas.
+1. Incorporar tu CRUD a la copia de trabajo de sesión 07; mantener commerce_s03 y adaptar el esquema para description sin borrar filas.
 2. En CategoryService, sustituir la respuesta de categoría inexistente por ResourceNotFoundException.
 3. En la comprobación previa al borrado, lanzar BusinessConflictException si hay productos asociados. No copiar la regla available del producto: el conflicto de categoría tiene otra causa.
 4. Reutilizar GlobalExceptionHandler; no crear otro advice ni agregar try/catch a cada endpoint.

@@ -1,8 +1,8 @@
 -- MySQL 8.x. Ejecutar manualmente antes de data.sql.
 -- No borra bases ni tablas. IF NOT EXISTS no migra tablas previamente creadas.
-CREATE DATABASE IF NOT EXISTS commerce_s07
+CREATE DATABASE IF NOT EXISTS commerce_s03
     CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE commerce_s07;
+USE commerce_s03;
 
 CREATE TABLE IF NOT EXISTS categories (
     id BIGINT NOT NULL AUTO_INCREMENT,

@@ -8,7 +8,9 @@ El consumidor necesita distinguir entradas inválidas, recursos inexistentes, co
 
 ## Prerrequisitos y continuidad
 
-Java 21, Spring Boot 4.1.2, Maven Bundled (Maven 3), IntelliJ y MySQL real. Base commerce_s07. Se parte conceptualmente de sesión 06, con proyecto independiente, DTO, validación, OpenAPI y frontend.
+Java 21, Spring Boot 4.1.2, Maven Bundled (Maven 3), IntelliJ y MySQL real. Base commerce_s03. Se parte conceptualmente de sesión 06, con proyecto independiente, DTO, validación, OpenAPI y frontend.
+
+Se reutiliza la base de sesión 03 porque no cambian las tablas ni sus relaciones. Las demos conectadas a commerce_s03 comparten los cambios realizados sobre los datos.
 
 La nueva regla didáctica exige desactivar el producto mediante PUT con available=false antes de eliminarlo. No afecta las sesiones anteriores.
 
@@ -65,7 +67,7 @@ El primer lab requiere el trabajo previo de categorías; los otros dos pueden re
 ## Estructura
 
 - demo/: Maven independiente, guía paso a paso para estudiantes, código, pruebas, colección Postman y frontend.
-- database/: scripts manuales no destructivos para commerce_s07.
+- database/: scripts manuales no destructivos para commerce_s03.
 - labs/: enunciados de práctica.
 - docs/: carpeta local reservada, excluida de Git.
 

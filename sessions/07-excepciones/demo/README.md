@@ -6,13 +6,15 @@
 
 ## Antes de comenzar
 
-1. En MySQL Workbench, ejecutar [schema.sql](../database/schema.sql) y después [data.sql](../database/data.sql). Preparan **commerce_s07** con tres categorías y seis productos, sin borrar ni sobrescribir filas. IF NOT EXISTS no migra tablas incompatibles.
+1. Reutiliza **commerce_s03** de la sesión 03: esta demo no cambia sus tablas ni relaciones. Si la base ya está preparada, no necesitas volver a crearla. Para una instalación inicial, ejecuta [schema.sql](../database/schema.sql) y después [data.sql](../database/data.sql) en MySQL Workbench. Los scripts crean lo que falte y agregan datos semilla ausentes, sin borrar ni sobrescribir filas. IF NOT EXISTS no migra tablas incompatibles.
 2. Abrir [pom.xml](pom.xml) como proyecto independiente en IntelliJ, con JDK 21 para proyecto, importador y runner; seleccionar **Bundled (Maven 3)**.
-3. En la configuración de ejecución de DemoApplication definir DB_USERNAME y DB_PASSWORD locales. DB_URL tiene por defecto jdbc:mysql://localhost:3306/commerce_s07.
+3. Revisa la conexión en application.properties: spring.datasource.url=jdbc:mysql://localhost:3306/commerce_s03. Puedes sobrescribir la configuración local con las variables estándar de Spring SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME y SPRING_DATASOURCE_PASSWORD en la ejecución de DemoApplication.
 4. Detener otras demos en 8080 y arrancar DemoApplication.
 5. Abrir [tienda](http://localhost:8080/), [Swagger UI](http://localhost:8080/swagger-ui.html) y [contrato OpenAPI](http://localhost:8080/v3/api-docs).
 
 En esta sesión trabajarás sobre un CRUD ya implementado. Aprenderás a detectar errores, representarlos mediante excepciones y devolver respuestas que el cliente pueda comprender. Prepara MySQL manualmente antes de iniciar; no se usa H2.
+
+Las demos mantienen proyectos Maven independientes, pero esta sesión comparte los datos de commerce_s03. Las altas, modificaciones y eliminaciones realizadas aquí serán visibles desde cualquier demo conectada a esa misma base. Trabaja con productos propios y no supongas que el catálogo conserva exactamente los valores iniciales si ya lo modificaste.
 
 ## Problema → Análisis → Diseño (5 minutos)
 
@@ -51,7 +53,7 @@ Abre los archivos en este orden. En cada paso identifica el cambio respecto a la
 
 La demo 07 ya contiene los cambios: no necesitas crear de nuevo sus clases. Sigue estos pasos para estudiar cómo se implementaron. Si quieres reproducirlos, utiliza una copia de trabajo de la base de sesión 06 sin modificar esa sesión ni crear otro repositorio:
 
-1. **Prepara y ejecuta la demo con commerce_s07.** Revisa el pom: no se agregó una biblioteca para manejar excepciones. Aprenderás a reconocer las capacidades que Spring ya proporciona. Comprueba que la aplicación arranca y consulta productos.
+1. **Prepara y ejecuta la demo con commerce_s03.** Revisa el pom: no se agregó una biblioteca para manejar excepciones. Aprenderás a reconocer las capacidades que Spring ya proporciona. Comprueba que la aplicación arranca y consulta productos.
 2. **Lee las dos excepciones de exception/.** ResourceNotFoundException y BusinessConflictException extienden RuntimeException y reciben un mensaje en su constructor. Aprenderás a representar problemas distintos con tipos Java propios.
 3. **Revisa los cambios de ProductService.** Las búsquedas lanzan ResourceNotFoundException y delete comprueba available antes de borrar. Aprenderás cómo throw interrumpe una operación. Comprueba que un producto disponible recibe 409 y permanece almacenado.
 4. **Examina ValidationProblemDetail en dto/.** Hereda los campos de ProblemDetail y agrega errors y su getter. Aprenderás a extender una respuesta estándar con mensajes por campo. Localiza errors en un POST inválido.
@@ -409,7 +411,7 @@ server.error.include-exception=false
 
 No habilitamos spring.mvc.problemdetails.enabled: hemos registrado nuestro propio manejador que extiende ResponseEntityExceptionHandler. Evitamos configurar un segundo manejador automático para el mismo propósito.
 
-Se conservan ddl-auto=validate, spring.sql.init.mode=never y open-in-view=false. DB_URL, DB_USERNAME y DB_PASSWORD son variables de entorno; un archivo .env no se carga automáticamente.
+Se conservan ddl-auto=validate, spring.sql.init.mode=never y open-in-view=false. Las variables estándar SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME y SPRING_DATASOURCE_PASSWORD permiten sobrescribir las propiedades de conexión sin editar el archivo. Un archivo .env no se carga automáticamente.
 
 ### Qué cambia en app.js
 
@@ -627,18 +629,18 @@ Estudia la documentación y el frontend mientras recorres las clases y ejecutas 
 Desde demo, con Maven 3 y JDK 21 en PATH:
 
 ```powershell
-$env:DB_URL = 'jdbc:mysql://localhost:3306/commerce_s07'
-$env:DB_USERNAME = 'tu_usuario'
-$env:DB_PASSWORD = 'tu_clave_local'
+$env:SPRING_DATASOURCE_URL = 'jdbc:mysql://localhost:3306/commerce_s03'
+$env:SPRING_DATASOURCE_USERNAME = 'tu_usuario'
+$env:SPRING_DATASOURCE_PASSWORD = 'tu_clave_local'
 mvn spring-boot:run
 ```
 
 En Bash:
 
 ```bash
-export DB_URL='jdbc:mysql://localhost:3306/commerce_s07'
-export DB_USERNAME='tu_usuario'
-export DB_PASSWORD='tu_clave_local'
+export SPRING_DATASOURCE_URL='jdbc:mysql://localhost:3306/commerce_s03'
+export SPRING_DATASOURCE_USERNAME='tu_usuario'
+export SPRING_DATASOURCE_PASSWORD='tu_clave_local'
 mvn spring-boot:run
 ```
 
@@ -652,6 +654,8 @@ Las pruebas de integración requieren scripts y variables. Usan puerto aleatorio
 Stop en IntelliJ o Ctrl+C detiene la aplicación; los datos permanecen en MySQL. No se añaden autenticación, autorización, paginación ni soluciones de laboratorios.
 
 ### Resultado de la verificación de esta demo
+
+La verificación descrita a continuación se realizó originalmente con commerce_s07, antes de reutilizar commerce_s03. Los esquemas de ambas sesiones se compararon y coinciden salvo el nombre de la base. No se repitieron las pruebas contra la base compartida durante este ajuste; sus datos actuales pueden diferir de los datos semilla que esperan algunas pruebas.
 
 Se ejecutó **mvn -o -B -ntp -Pmysql-it verify** con JDK 21 y Maven Bundled: **BUILD SUCCESS**, con **27 pruebas aprobadas** (12 aisladas y 15 de integración contra MySQL real). Incluye errores 400/404/409/500, estados MVC, CRUD, rollback, conservación de datos y contrato OpenAPI.
 

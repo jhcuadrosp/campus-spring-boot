@@ -21,7 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
-// Optativo: mvn -Pmysql-it verify. Requiere scripts en commerce_s07.
+// Optativo: mvn -Pmysql-it verify. Requiere scripts en commerce_s03.
 // Crea registros propios y elimina solo sus IDs. Nunca borra la tabla ni los datos semilla.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ProductCrudMySqlIT {

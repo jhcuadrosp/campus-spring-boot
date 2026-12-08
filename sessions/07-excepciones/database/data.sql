@@ -1,6 +1,6 @@
 -- Datos ficticios. Ejecutar después de schema.sql.
 -- Repetir secuencialmente no sobrescribe filas ni duplica los IDs semilla.
-USE commerce_s07;
+USE commerce_s03;
 SET NAMES utf8mb4;
 START TRANSACTION;
 
