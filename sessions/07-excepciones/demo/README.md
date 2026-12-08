@@ -1,9 +1,554 @@
-# Demo guiada — Sesión 07
+# Demo — Explicar y manejar errores en Commerce API
 
-Estado: reservada, sin proyecto implementado.
+**Sesión 07.** Java 21, Spring Boot **4.1.2**, Maven Bundled (Maven 3), MySQL real y edu.jhcp.springboot.commerce. Demo independiente basada en sesión 06; mantiene DTO, validaciones, Swagger UI, filtros y tienda con la marca **@JavierCuadrosTech**. No necesita nuevas dependencias.
 
-Objetivo previsto: Convertir producto inexistente, conflicto y validación fallida en respuestas uniformes.
+> El servicio detecta el problema, la excepción interrumpe la operación y el manejador global construye una respuesta comprensible.
 
-Este directorio alojará un proyecto Maven/Spring Boot independiente con su propio pom.xml cuando se solicite su implementación. No dependerá de otras sesiones.
+## Antes de comenzar
 
-Adaptar la [plantilla de demo](../../../README.md#plantilla-de-demo) con pasos, ejecución, pruebas y depuración. Tiempo máximo de demo: 60 minutos, incluidas pruebas y depuración, dentro de los 210 de la [sesión](../README.md). Si termina antes, el tiempo sobrante del bloque práctico se destina a labs.
+1. En MySQL Workbench, ejecutar [schema.sql](../database/schema.sql) y después [data.sql](../database/data.sql). Preparan **commerce_s07** con tres categorías y seis productos, sin borrar ni sobrescribir filas. IF NOT EXISTS no migra tablas incompatibles.
+2. Abrir [pom.xml](pom.xml) como proyecto independiente en IntelliJ, con JDK 21 para proyecto, importador y runner; seleccionar **Bundled (Maven 3)**.
+3. En la configuración de ejecución de DemoApplication definir DB_USERNAME y DB_PASSWORD locales. DB_URL tiene por defecto jdbc:mysql://localhost:3306/commerce_s07.
+4. Detener otras demos en 8080 y arrancar DemoApplication.
+5. Abrir [tienda](http://localhost:8080/), [Swagger UI](http://localhost:8080/swagger-ui.html) y [contrato OpenAPI](http://localhost:8080/v3/api-docs).
+
+En esta sesión trabajarás sobre un CRUD ya implementado. Aprenderás a detectar errores, representarlos mediante excepciones y devolver respuestas que el cliente pueda comprender. Prepara MySQL manualmente antes de iniciar; no se usa H2.
+
+## Problema → Análisis → Diseño (5 minutos)
+
+Un cliente necesita distinguir «corrige el precio», «el producto no existe», «primero desactiva el producto» y «ocurrió un fallo del servidor». Responder con un error técnico o con 200 para todos los casos no le ayuda a decidir qué hacer.
+
+| Caso | Estado | Categoría del problema |
+| --- | --- | --- |
+| Nombre vacío o precio negativo | 400 | Entrada inválida |
+| JSON mal formado, ID no numérico o query obligatorio ausente | 400 | Petición que Spring no puede procesar |
+| Producto o categoría inexistente | 404 | Recurso no encontrado |
+| Borrar un producto con available=true | 409 | Conflicto con el estado actual |
+| Método o tipo de contenido no soportado | 405 / 415 | Protocolo HTTP |
+| Fallo inesperado | 500 | Problema interno del servidor |
+
+**Nueva regla didáctica:** antes de eliminar un producto, marcarlo como no disponible mediante PUT con available=false. Es una regla específica de esta sesión, no un comportamiento automático de Spring ni una obligación universal de los comercios electrónicos.
+
+El JSON de éxito permanece igual. Lo que cambia es el contrato de errores y la condición para borrar.
+
+## Recorrido de aprendizaje: archivos y resultados
+
+Abre los archivos en este orden. En cada paso identifica el cambio respecto a la sesión 06, comprende el concepto aplicado y realiza la comprobación indicada.
+
+| Paso | Archivo | Qué aprenderás | Cómo comprobarlo |
+| --- | --- | --- | --- |
+| 1 | [ResourceNotFoundException.java](src/main/java/edu/jhcp/springboot/commerce/exception/ResourceNotFoundException.java) y [BusinessConflictException.java](src/main/java/edu/jhcp/springboot/commerce/exception/BusinessConflictException.java) | Excepción propia, RuntimeException, extends y super | No tienen anotaciones de Spring ni códigos HTTP |
+| 2 | [ProductService.java](src/main/java/edu/jhcp/springboot/commerce/service/ProductService.java) | throw, orElseThrow, propagación y regla previa al DELETE | Un conflicto impide ejecutar repository.delete |
+| 3 | [GlobalExceptionHandler.java](src/main/java/edu/jhcp/springboot/commerce/exception/GlobalExceptionHandler.java) | @RestControllerAdvice, @ExceptionHandler, clase base y @Override | Un lugar central traduce errores a HTTP |
+| 4 | [ValidationProblemDetail.java](src/main/java/edu/jhcp/springboot/commerce/dto/ValidationProblemDetail.java) | Heredar ProblemDetail y agregar errors | Un POST inválido devuelve mensajes por campo |
+| 5 | [ProductController.java](src/main/java/edu/jhcp/springboot/commerce/controller/ProductController.java) y [CategoryController.java](src/main/java/edu/jhcp/springboot/commerce/controller/CategoryController.java) | Documentar el contrato de error y el 409 donde corresponde | Swagger muestra application/problem+json |
+| 6 | [application.properties](src/main/resources/application.properties) | Propiedades documentales y protección de respuestas de fallback | Documentación acotada y ausencia de detalles internos |
+| 7 | [app.js](src/main/resources/static/js/app.js) | Leer detail, errors e instance en el cliente | Mensaje del 409 al intentar borrar desde la tienda |
+| 8 | [GlobalExceptionHandlerTest.java](src/test/java/edu/jhcp/springboot/commerce/GlobalExceptionHandlerTest.java) | Fallo simulado con Mockito y respuesta real de MVC | 500 seguro sin crear un endpoint que falle |
+| 9 | [ProductCrudMySqlIT.java](src/test/java/edu/jhcp/springboot/commerce/ProductCrudMySqlIT.java) y [OpenApiMySqlIT.java](src/test/java/edu/jhcp/springboot/commerce/OpenApiMySqlIT.java) | Integración, datos conservados y contrato documentado | Conflicto, corrección, borrado y esquemas |
+
+### Paso a paso de lo implementado
+
+La demo 07 ya contiene los cambios: no necesitas crear de nuevo sus clases. Sigue estos pasos para estudiar cómo se implementaron. Si quieres reproducirlos, utiliza una copia de trabajo de la base de sesión 06 sin modificar esa sesión ni crear otro repositorio:
+
+1. **Prepara y ejecuta la demo con commerce_s07.** Revisa el pom: no se agregó una biblioteca para manejar excepciones. Aprenderás a reconocer las capacidades que Spring ya proporciona. Comprueba que la aplicación arranca y consulta productos.
+2. **Lee las dos excepciones de exception/.** ResourceNotFoundException y BusinessConflictException extienden RuntimeException y reciben un mensaje en su constructor. Aprenderás a representar problemas distintos con tipos Java propios.
+3. **Revisa los cambios de ProductService.** Las búsquedas lanzan ResourceNotFoundException y delete comprueba available antes de borrar. Aprenderás cómo throw interrumpe una operación. Comprueba que un producto disponible recibe 409 y permanece almacenado.
+4. **Examina ValidationProblemDetail en dto/.** Hereda los campos de ProblemDetail y agrega errors y su getter. Aprenderás a extender una respuesta estándar con mensajes por campo. Localiza errors en un POST inválido.
+5. **Recorre GlobalExceptionHandler en exception/.** Identifica @RestControllerAdvice, la clase base, los métodos @ExceptionHandler y los métodos sobrescritos. Aprenderás cómo Spring selecciona un tratamiento y construye la respuesta. Sigue un 404 con un breakpoint.
+6. **Compara los controllers con Swagger UI.** Revisa application/problem+json, los esquemas y el 409 de DELETE. Aprenderás a distinguir la documentación de la implementación: la anotación describe y el handler responde.
+7. **Revisa application.properties.** Identifica la base, las rutas de springdoc y las propiedades de errores de respaldo. Aprenderás qué controla cada configuración. Comprueba que la tienda y la documentación siguen disponibles en sus rutas.
+8. **Sigue la función api de app.js.** Localiza la lectura de detail/errors/instance, el mensaje alternativo y el Error que recibe el formulario o diálogo. Aprenderás cómo presentar un fallo HTTP al usuario sin cerrar el formulario por error.
+9. **Ejecuta la colección y las pruebas.** Comprueba 409 antes de desactivar, 204 después, errores por campo y datos conservados ante un PUT rechazado. Aprenderás a verificar el estado, el cuerpo y el efecto real de una petición.
+10. **Observa la petición de extremo a extremo.** Sigue la [guía de Network, Console y depuración](#seguir-una-petición-en-el-código-network-y-console). Aprenderás a relacionar la acción del navegador con el método Java, la respuesta y el mensaje visible.
+
+Las secciones siguientes desarrollan estos pasos. Prepara la base antes del bloque práctico de 60 minutos y utiliza el proyecto existente para concentrarte en los cambios.
+
+## 1. Excepciones y regla de negocio (10 minutos)
+
+Al terminar este paso podrás identificar dónde se lanza una excepción y explicar por qué las instrucciones posteriores no se ejecutan.
+
+### ¿Qué es una excepción?
+
+Es un objeto Java que representa una situación que interrumpe el flujo normal. Lanzarla no significa automáticamente responder con cierto HTTP: alguien debe traducir esa situación a una respuesta.
+
+- **RuntimeException:** clase de Java para excepciones no comprobadas. El compilador no obliga a capturarlas ni a declararlas con throws. Eso no significa que deban ignorarse.
+- **extends:** declara herencia; nuestra excepción es un tipo especializado de RuntimeException.
+- **super(message):** llama al constructor de la clase padre y conserva el mensaje.
+- **throw:** lanza un objeto excepción e interrumpe la ejecución normal del método.
+- **throws:** declara en la firma que un método puede propagar excepciones; no lanza ninguna. En nuestras excepciones no comprobadas no es obligatorio escribirlo.
+- **try/catch:** permite capturar una excepción. No lo repetimos en cada controller porque centralizaremos su tratamiento.
+
+Fragmento de ResourceNotFoundException:
+
+```java
+public class ResourceNotFoundException extends RuntimeException {
+    public ResourceNotFoundException(String message) {
+        super(message);
+    }
+}
+```
+
+La excepción no necesita @Component, @Service ni @ResponseStatus. Es un objeto que creamos cuando ocurre el problema. El mensaje que pasamos es texto de negocio controlado por nosotros.
+
+### ¿Dónde se lanza?
+
+En ProductService, findEntity y findCategory utilizan Optional.orElseThrow: si el repositorio no encuentra el registro, la expresión lambda construye una ResourceNotFoundException. Optional representa un resultado que puede estar presente o ausente; la lambda se ejecuta cuando está ausente.
+
+En delete:
+
+```java
+if (product.isAvailable()) {
+    throw new BusinessConflictException(
+            "Antes de eliminar el producto, cambia available a false mediante PUT.");
+}
+productRepository.delete(product);
+```
+
+**Comprueba tu comprensión:** si available es true, ¿se ejecuta delete del repositorio? Predice el resultado y recorre el método con el depurador. Verás que throw interrumpe el flujo y la excepción se propaga hacia el llamador.
+
+Antes, el servicio construía ResponseStatusException con un estado HTTP. Ahora expresa el problema con una excepción propia; el manejador decide cómo representarlo en HTTP. El controller sigue delegando sin bloques try/catch repetidos.
+
+### Propagación y transacciones
+
+```text
+Petición → controller → servicio → repositorio
+                          ↓ problema
+                    lanza excepción
+                          ↓ se propaga fuera del servicio y controller
+                manejador global de Spring MVC
+                          ↓
+                 estado HTTP + ProblemDetail
+```
+
+@Transactional ya se conocía: por defecto, una RuntimeException que sale del método transaccional provoca rollback. En el conflicto de borrado todavía no se ha enviado DELETE; impedir la operación no exige haber cambiado datos primero. No capturar la excepción dentro del servicio para fingir éxito.
+
+## 2. Manejador global y ProblemDetail (15 minutos)
+
+Al terminar este paso podrás seguir una excepción hasta su handler e interpretar los campos de la respuesta HTTP.
+
+### @RestControllerAdvice
+
+Pertenece a Spring MVC. Registra una clase con comportamiento transversal para controllers; combina @ControllerAdvice con @ResponseBody. Este último indica que los valores devueltos se escriben en el cuerpo de la respuesta, en lugar de interpretarse como nombres de vistas.
+
+En nuestra demo el advice no está restringido a un controller: maneja los errores del flujo MVC que le corresponden. No es un endpoint y no captura cualquier fallo del proceso Java, como un error de arranque o de un hilo independiente.
+
+Puedes pensar en el advice como una oficina de atención de errores compartida por los controllers: centraliza las respuestas para evitar repetir su construcción en cada uno.
+
+### @ExceptionHandler
+
+También pertenece a Spring MVC. Se coloca sobre un método del advice e indica qué tipo de excepción atiende.
+
+```java
+@ExceptionHandler(ResourceNotFoundException.class)
+public ProblemDetail handleNotFound(ResourceNotFoundException exception) {
+    return problem(HttpStatus.NOT_FOUND, exception.getMessage());
+}
+```
+
+ResourceNotFoundException.class es la referencia al tipo Java que Spring debe reconocer, no una instancia. Spring entrega la excepción al parámetro del método. La función privada problem construye el cuerpo; no es una función especial de Spring.
+
+BusinessConflictException tiene su handler para 409. El handler de Exception actúa como respaldo para fallos no cubiertos por un tratamiento más específico. No convierte todos los errores en 500: los casos reconocidos por sus handlers y por la clase base conservan su estado.
+
+### ResponseEntityExceptionHandler y @Override
+
+ResponseEntityExceptionHandler es una clase de Spring que ya conoce excepciones habituales de MVC. La extendemos para reutilizar ese despacho y los encabezados HTTP.
+
+**@Override pertenece a Java:** pide al compilador comprobar que estamos sobrescribiendo un método heredado. No registra por sí misma un handler.
+
+En GlobalExceptionHandler sobrescribimos:
+
+- **handleMethodArgumentNotValid:** agrega mensajes por campo cuando falla @Valid.
+- **handleExceptionInternal:** prepara un cuerpo seguro para otros errores MVC, manteniendo su estado y encabezados.
+
+No añadimos otro @ExceptionHandler a esos métodos: la clase base ya tiene el mecanismo que reconoce esas excepciones. super.handleExceptionInternal(...) llama a la implementación heredada; evita volver a invocar nuestro propio método.
+
+Sus parámetros representan la excepción, cuerpo, encabezados, estado y contexto de la petición. HttpStatus contiene constantes como NOT_FOUND; HttpStatusCode representa el código de estado; HttpHeaders conserva encabezados como Allow; WebRequest permite trabajar con el contexto web.
+
+La respuesta 405 debe conservar Allow para indicar métodos permitidos. Un handler genérico que devolviera 500 para todo perdería ese significado.
+
+### ¿Qué es ProblemDetail?
+
+Es una clase de Spring que representa el formato de errores HTTP definido por **RFC 9457**, un estándar que permite a distintos clientes interpretar una estructura común. Es una respuesta, no una excepción.
+
+| Campo | Significado y uso en esta demo |
+| --- | --- |
+| type | URI que identifica el tipo de problema; conservamos about:blank para usar el significado general del estado HTTP |
+| title | Título legible, como «Recurso no encontrado» |
+| status | Código HTTP numérico; debe coincidir con el estado real de la respuesta |
+| detail | Explicación de esta situación y, cuando aplica, cómo corregirla |
+| instance | Referencia de esta ocurrencia; generamos una URN con UUID |
+
+El tipo de contenido es **application/problem+json**: sigue siendo JSON, pero identifica el formato de problema. Los éxitos siguen usando el contrato anterior.
+
+Ejemplo ilustrativo de 404:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Recurso no encontrado",
+  "status": 404,
+  "detail": "Producto no encontrado",
+  "instance": "urn:uuid:9c208b79-065d-4a0a-bf36-291a6e33bd0f"
+}
+```
+
+**URI** es un identificador de recurso. **URN** es una URI que identifica por nombre y no necesariamente abre una página. **UUID** es un identificador generado para distinguir ocurrencias. instance no es un endpoint nuevo ni una URL para descargar el error.
+
+ProblemDetail.forStatusAndDetail(...) crea el cuerpo con estado y detalle; setType fija explícitamente about:blank y setTitle y setInstance completan sus datos. En el helper usamos una expresión switch de Java para seleccionar el título según el estado.
+
+Fuente técnica: [respuestas de error en Spring MVC](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-ann-rest-exceptions.html).
+
+## 3. Validación por campo y errores de entrada (10 minutos)
+
+Al terminar este paso distinguirás un fallo de validación del DTO de una petición que Spring no puede convertir, y sabrás localizar los mensajes de cada campo.
+
+### MethodArgumentNotValidException
+
+Cuando @Valid detecta restricciones incumplidas en ProductRequest, Spring MVC produce esta excepción antes de ejecutar el método del controller. @Valid y las restricciones pertenecen a Jakarta Validation; Spring MVC integra su ejecución y Hibernate Validator implementa la validación.
+
+getBindingResult().getFieldErrors() permite recorrer los errores asociados a campos. Cada error aporta el nombre del campo y su mensaje. No publicamos el valor rechazado ni los datos internos del validador.
+
+### ValidationProblemDetail: extender el cuerpo estándar
+
+La clase hereda de ProblemDetail y añade una propiedad errors. Su constructor usa super(problem) para copiar los campos estándar y su getter publica errors en el JSON.
+
+El tipo **Map<String, List<String>>** significa: cada nombre de campo se asocia a una lista de mensajes. Un mismo campo puede fallar más de una restricción.
+
+En el handler, LinkedHashMap conserva el orden de inserción y ArrayList acumula los mensajes. computeIfAbsent crea la lista si el campo aún no está en el mapa; luego add incorpora el mensaje. No hay que asumir un orden fijo de los errores del validador.
+
+Ejemplo de POST con nombre vacío y precio negativo:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Petición inválida",
+  "status": 400,
+  "detail": "Revisa los campos indicados en errors.",
+  "instance": "urn:uuid:9c208b79-065d-4a0a-bf36-291a6e33bd0f",
+  "errors": {
+    "name": ["El nombre es obligatorio"],
+    "price": ["El precio no puede ser negativo"]
+  }
+}
+```
+
+El UUID es ilustrativo; cada respuesta recibe uno nuevo. errors es una extensión de nuestra aplicación, no un campo obligatorio de RFC 9457. Solo lo agregamos cuando hay errores de validación por campo; un JSON mal formado no permite validar esos campos y no lo incluye.
+
+### Errores que ocurren antes de la lógica de negocio
+
+| Tipo reconocido | Cuándo ocurre | Tratamiento |
+| --- | --- | --- |
+| HttpMessageNotReadableException | JSON incompleto, sintaxis inválida o tipo de dato incompatible en el cuerpo | 400 con mensaje seguro sobre el JSON |
+| TypeMismatchException | ID o query que no puede convertirse al tipo Java esperado | 400 con explicación del tipo inválido |
+| MissingServletRequestParameterException | Falta maxPrice obligatorio | 400 indicando que falta un parámetro |
+| HttpRequestMethodNotSupportedException | Se usa PATCH, que no implementamos | La clase base conserva 405 y Allow |
+| HttpMediaTypeNotSupportedException | Se envía text/plain donde se necesita JSON | La clase base conserva 415 |
+
+instanceof permite reconocer el tipo concreto de la excepción dentro del tratamiento común. Los mensajes técnicos de Spring no se copian directamente al cliente: pueden contener nombres de clases, valores recibidos u otros detalles internos.
+
+### Fallos inesperados y logs
+
+Logger y LoggerFactory pertenecen a SLF4J, la API de logging disponible con Spring Boot. El campo static final log comparte una referencia de logger para esta clase; no es una anotación.
+
+log.error("Fallo inesperado. instance={}", body.getInstance(), exception) registra el identificador y la excepción con su stack trace en el servidor. **Stack trace** es la secuencia de llamadas que ayuda a localizar el fallo. El marcador {} inserta el identificador en el mensaje.
+
+El cliente solo recibe «No se pudo completar la operación. Intenta nuevamente.» y la referencia instance. Esa referencia permite relacionar el reporte del usuario con la entrada del log. No se registra deliberadamente el cuerpo de la petición ni credenciales; los logs técnicos deben tratarse como información interna.
+
+El 500 se demuestra mediante Mockito en una prueba: when(...).thenThrow(...) simula que el servicio falla. MockMvc procesa la petición y comprueba la respuesta del handler sin MySQL. No añadimos una ruta pública de fallo.
+
+## Procedencia de las anotaciones y clases
+
+| Elemento | Origen | Qué hace aquí |
+| --- | --- | --- |
+| RuntimeException, throw, extends, super, instanceof, switch, @Override | Java | Representación, propagación, herencia y control del flujo |
+| @RestControllerAdvice, @ExceptionHandler | Spring MVC, org.springframework.web.bind.annotation | Manejo central de excepciones HTTP |
+| ResponseEntityExceptionHandler | Spring MVC | Reutilizar el manejo de errores del framework |
+| ProblemDetail, HttpStatus, HttpStatusCode, ResponseEntity | Spring, org.springframework.http | Representar cuerpos, estados y respuestas HTTP |
+| @Transactional | Spring, org.springframework.transaction.annotation | Mantener la transacción de servicio y su rollback |
+| @Valid, @NotBlank, @NotNull, @Size, @DecimalMin, @Digits, @Positive | Jakarta Validation | Validar los datos de entrada, como en sesión 05 |
+| @ApiResponse, @Content, @Schema | Swagger Core, io.swagger.v3.oas.annotations | Describir el nuevo contrato OpenAPI |
+| Logger y LoggerFactory | SLF4J | Registrar el fallo técnico en el servidor |
+| @Test, @BeforeEach, @AfterEach | JUnit Jupiter | Declarar pruebas y preparación/limpieza |
+| @SpringBootTest, @Autowired, @Value | Spring Boot Test y Spring | Arrancar la integración e inyectar dependencias y puerto de prueba |
+
+springdoc genera la documentación; Swagger UI la visualiza. Ninguna anotación de Swagger captura excepciones ni asigna por sí sola el estado HTTP.
+
+## Documentación, configuración y frontend
+
+### Qué cambia en los controllers y OpenAPI
+
+Los controllers siguen delegando en el servicio; no se agrega try/catch. En @ApiResponse usamos @Content(mediaType="application/problem+json", ...) y @Schema(implementation=ProblemDetail.class). El atributo implementation señala la clase Java que describe el cuerpo.
+
+Para el 400 de POST y PUT usamos ValidationProblemDetail: documenta los campos estándar y errors, que es opcional porque no todos los errores 400 son de validación. Para DELETE agregamos 409 y explicamos la desactivación previa.
+
+El 500 está documentado a nivel de cada controller. El 409 solo pertenece a DELETE; no se anuncia como una respuesta de todas las operaciones. Se mantienen @Tag, @Operation, @Parameter y las respuestas de éxito de sesión 06.
+
+### Qué significa cada propiedad de application.properties
+
+```properties
+springdoc.paths-to-match=/api/**
+springdoc.swagger-ui.path=/swagger-ui.html
+springdoc.override-with-generic-response=false
+server.error.include-message=never
+server.error.include-binding-errors=never
+server.error.include-stacktrace=never
+server.error.include-exception=false
+```
+
+- **paths-to-match:** incluye en el contrato las operaciones bajo /api/; no bloquea otras rutas. La tienda sigue en /.
+- **swagger-ui.path:** conserva el punto de entrada a Swagger UI, que puede redirigir a /swagger-ui/index.html.
+- **override-with-generic-response=false:** evita que springdoc añada automáticamente respuestas del advice a todas las operaciones. Documentamos los errores aplicables explícitamente en los controllers.
+- **server.error.include-...:** limita lo que puede publicar el mecanismo de error de respaldo de Boot. No genera nuestro ProblemDetail ni sustituye el advice.
+
+No habilitamos spring.mvc.problemdetails.enabled: hemos registrado nuestro propio manejador que extiende ResponseEntityExceptionHandler. Evitamos configurar un segundo manejador automático para el mismo propósito.
+
+Se conservan ddl-auto=validate, spring.sql.init.mode=never y open-in-view=false. DB_URL, DB_USERNAME y DB_PASSWORD son variables de entorno; un archivo .env no se carga automáticamente.
+
+### Qué cambia en app.js
+
+La función api revisa response.ok. Si la petición falló, intenta leer el JSON con response.json() y utiliza detail. Si existe errors, Object.entries recorre el mapa de campos y concatena sus mensajes. Para un 500 añade instance como referencia.
+
+El try/catch de esa lectura evita perder el mensaje de respaldo si el servidor o un proxy devuelve HTML o un cuerpo vacío. El error se lanza con new Error(message) y los manejadores del formulario o diálogo lo presentan usando textContent, sin interpretarlo como HTML.
+
+La confirmación de borrado recuerda desmarcar Disponible usando Editar. El backend sigue siendo quien hace cumplir la regla, aunque envíes DELETE directamente. El frontend no desactiva automáticamente el producto: debes realizar ese cambio y comprobar su resultado.
+
+### Dónde muestra el frontend cada error
+
+| Acción | Código que recibe el fallo | Elemento de index.html | Comportamiento |
+| --- | --- | --- | --- |
+| Crear o editar | catch del evento submit de product-form | form-error | Muestra el detalle y mensajes por campo; mantiene abierto el formulario |
+| Eliminar | catch del evento click de confirm-delete | delete-error | Muestra el conflicto o fallo y mantiene abierto el diálogo |
+| Cargar productos o abrir el editor | loadProducts / openEditor, mediante notice | notice | Muestra un aviso general; si falla el catálogo indica que no está disponible |
+| Fallo de conexión | failure al recibir TypeError | El espacio de error de la acción correspondiente | Explica que no hay conexión con la API |
+
+El bloque finally ejecuta setBusy(false) tanto si la petición tiene éxito como si falla. Esto vuelve a habilitar los botones; no borra el mensaje ni convierte el error en éxito. En un DELETE rechazado se conserva el ID pendiente para que el usuario pueda cancelar o volver a intentar.
+
+**fetch no lanza automáticamente una excepción por recibir 400, 404, 409 o 500.** Devuelve una Response; por eso api comprueba response.ok, lee el problema y lanza new Error(message). Si falla la conexión, fetch sí rechaza su promesa y se llega al catch sin una respuesta HTTP. [Referencia de Fetch](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch).
+
+async/await permite esperar la respuesta sin tratarla como un resultado inmediato. response.json() también es asíncrono. Un 204 no tiene cuerpo: por eso api retorna null y no intenta convertirlo a JSON.
+
+## Seguir una petición en el código, Network y Console
+
+En este paso aprenderás a relacionar una acción de la tienda con la petición HTTP y el código que la procesa. Puedes continuar estas comprobaciones en casa. **Network y Console son paneles distintos** de las herramientas del navegador: Network muestra el intercambio HTTP; Console permite inspeccionar variables, ejecutar JavaScript y ver mensajes del navegador.
+
+### 1. Preparar la observación en el navegador
+
+1. Ejecutar la demo 07 y abrir la tienda en http://localhost:8080/, no el HTML mediante file://.
+2. Abrir las herramientas de desarrollo con F12 o Ctrl+Shift+I en Chrome/Edge.
+3. Seleccionar **Network / Red** antes de realizar la acción. Activar **Preserve log / Conservar registro** si se desea mantener el historial al navegar.
+4. Seleccionar el filtro **Fetch/XHR** y filtrar por products para concentrarse en las peticiones del catálogo.
+5. Limpiar el listado para distinguir la siguiente acción y crear un producto propio con Disponible marcado.
+
+Al seleccionar una petición, revisar:
+
+| Sección | Qué observar en nuestra demo |
+| --- | --- |
+| Headers | URL, método, estado y Content-Type de la respuesta |
+| Payload | JSON enviado en POST/PUT; DELETE normalmente no lleva cuerpo |
+| Response | Cuerpo recibido, incluido ProblemDetail |
+| Preview | Representación navegable del cuerpo cuando está disponible |
+| Initiator | Origen JavaScript de la petición |
+| Timing | Duración de la petición, útil al pausar el servidor con el depurador |
+
+Los nombres pueden variar con el idioma del navegador. [Referencia de Network en Chrome DevTools](https://developer.chrome.com/docs/devtools/network).
+
+### 2. Provoca y corrige un 409 desde la tienda
+
+1. Crear un producto propio disponible y localizar su POST: **201**, body con el producto y encabezado Location. Guardar el ID real.
+2. Pulsar Eliminar en esa tarjeta y confirmar.
+3. En Network, seleccionar **DELETE /api/products/ID**: debe devolver **409** y Content-Type application/problem+json.
+4. Abrir Response: leer status, detail e instance. El detalle explica que primero debe cambiarse available a false.
+5. Comparar detail con el texto rojo del diálogo. Se mantiene abierto y los botones vuelven a estar disponibles.
+6. Pulsar Conservar, abrir Editar, desmarcar Disponible y guardar. En el PUT comprobar que Payload incluye los cuatro campos y available=false; esperar **200**.
+7. Volver a eliminar. Ahora DELETE devuelve **204**, sin cuerpo; el diálogo se cierra y se consulta de nuevo el listado.
+
+**Comprueba tu comprensión:** ¿el 409 significa que falló el programa? En este caso el programa funcionó como fue diseñado: detectó un conflicto y explicó cómo resolverlo.
+
+### 3. Seguir el mismo caso en JavaScript y Java
+
+En **Sources / Fuentes**, abrir /js/app.js y colocar puntos de interrupción en:
+
+1. La llamada await api del evento confirm-delete: revisar pendingDelete y el método DELETE.
+2. if (!response.ok) dentro de api: después de recibir la respuesta, inspeccionar response.status y response.ok.
+3. La línea que construye message después de response.json(): inspeccionar problem.detail y problem.instance.
+4. El catch que asigna delete-error.textContent: observar error.message.
+5. El finally: comprobar que se ejecuta setBusy(false).
+
+En IntelliJ ejecutar DemoApplication en **Debug** y colocar puntos de interrupción en:
+
+1. ProductController.delete: recibe el ID de la URL.
+2. ProductService.delete: observar product.isAvailable() y el throw.
+3. GlobalExceptionHandler.handleConflict: revisar la excepción y el ProblemDetail que se construye.
+
+Repetir DELETE sobre otro producto propio disponible. Si Java está detenido en un breakpoint, Network puede mostrar la petición como **pending**: el navegador espera la respuesta. Continuar la ejecución en IntelliJ para observar el 409 en JavaScript. No interpretar esa espera como una caída de la API.
+
+```text
+Click en Eliminar
+  → evento confirm-delete
+  → api → fetch DELETE
+  → ProductController → ProductService
+  → throw BusinessConflictException
+  → GlobalExceptionHandler → HTTP 409 + ProblemDetail
+  → response.ok es false → leer JSON → throw new Error(message)
+  → catch → delete-error.textContent
+  → finally → habilitar botones
+```
+
+En Console, mientras el depurador JavaScript está detenido dentro de api, inspeccionar response.status o problem cuando ya esté asignado. No llamar de nuevo a response.json(): el cuerpo ya se ha consumido. Inspeccionar la variable problem o el panel Network.
+
+### 4. Distinguir la validación del formulario de un 400 del backend
+
+El HTML usa required, min, max y step, y JavaScript comprueba reportValidity y el nombre. Por eso un formulario inválido puede mostrar una advertencia **sin enviar ninguna petición**: Network no tendrá un nuevo POST/PUT. Esa es validación local.
+
+Para demostrar el backend sin desactivar la validación del formulario, ejecutar este ejemplo didáctico en **Console de la tienda**, después de leerlo. Envía datos inválidos; el resultado esperado es 400 y no crea un producto:
+
+```javascript
+await api('/api/products', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+        name: '',
+        price: -1,
+        available: true,
+        categoryId: 1
+    })
+}).catch(error => {
+    console.error(error.message);
+    notice(error.message, true);
+});
+```
+
+Este ejemplo utiliza la misma función api del frontend, pero su catch muestra el error en el aviso general porque no se ejecutó el submit del formulario. En el flujo normal de guardar, el mensaje aparece en form-error.
+
+Comprobar en Network:
+
+- **Payload:** name vacío y price negativo.
+- **Status:** 400.
+- **Response:** errors.name y errors.price, con sus listas de mensajes.
+
+En IntelliJ, el breakpoint en handleMethodArgumentNotValid se activa; el cuerpo del método create del controller no se ejecuta. Esto demuestra que Spring valida antes de entrar a la lógica del controller.
+
+### 5. Qué observar en Console y qué no esperar
+
+La aplicación no imprime automáticamente cada JSON con console.log. Sus errores están capturados para mostrarlos en pantalla. El navegador puede señalar una petición HTTP fallida en Console aunque el frontend ya la haya manejado correctamente; eso no equivale a una excepción JavaScript sin capturar.
+
+El console.error del ejemplo anterior es explícito y didáctico. Para observar el caso normal sin modificar app.js, usar breakpoints y variables locales. Los logs y stack traces Java pertenecen a la consola de IntelliJ, no a Console del navegador.
+
+Para un **404**, después de borrar tu producto, ejecutar desde Console, sustituyendo el ID de ejemplo por el que acabas de eliminar:
+
+```javascript
+await api('/api/products/ID_ELIMINADO')
+    .catch(error => {
+        console.error(error.message);
+        notice(error.message, true);
+    });
+```
+
+Es obligatorio reemplazar ID_ELIMINADO por un número: dejar ese texto produce 400 por conversión, no 404.
+
+Para un **fallo de conexión**, mantener la página abierta, detener Spring Boot y pulsar Aplicar filtro. Network mostrará una petición fallida sin un 500 enviado por la API, y la página mostrará el aviso de conexión. Volver a arrancar la aplicación y reintentar.
+
+Para el **500**, ejecutar la prueba de fallo simulado del README. No confundir detener Spring Boot con provocar un 500: sin servidor no hay respuesta HTTP. La prueba verifica la respuesta y la referencia instance; no crea una petición observable en Network de esta pestaña.
+
+### Comprueba lo aprendido
+
+Para cada caso, registrar: acción → URL/método → datos enviados → estado → cuerpo recibido → mensaje visible → método Java que detectó o trató el problema. Identificar si el fallo ocurrió en el formulario, al comunicarse con el servidor o dentro del backend.
+
+## Pruebas en Swagger UI y la tienda (10 minutos)
+
+1. GET /api/categories: elegir una categoría real.
+2. POST /api/products con un producto propio:
+
+```json
+{
+  "name": "Producto de práctica S07",
+  "price": 90.50,
+  "available": true,
+  "categoryId": 1
+}
+```
+
+3. Esperar 201 y copiar el ID real de la respuesta o Location.
+4. DELETE con ese ID: esperar **409** y leer detail. GET debe demostrar que el producto sigue existiendo.
+5. PUT con el mismo ID y los cuatro campos, cambiando available a false: esperar 200.
+6. DELETE nuevamente: esperar **204 sin cuerpo**. GET posterior: **404 con ProblemDetail**.
+7. POST con name vacío y price=-1: esperar **400 con errors.name y errors.price**.
+8. Probar GET /api/products/abc y GET /api/products/by-price sin maxPrice: esperar 400 sin errores de validación por campo.
+9. Repetir el conflicto desde la tienda. El diálogo debe mostrar el detalle del servidor; cancelar, editar, desactivar, guardar y borrar.
+
+No borrar ni modificar datos semilla para la demostración; trabajar con IDs propios. Los filtros mantienen su comportamiento anterior: maxPrice negativo todavía devuelve 200 y []; su cambio se propone como lab.
+
+La [colección Postman](commerce-s07.postman_collection.json) incluye el ciclo y el conflicto antes de desactivar. Ejecutarla en orden. Usar [Postman de escritorio](https://www.postman.com/downloads/) o [Desktop Agent](https://www.postman.com/downloads/postman-agent/) con Postman web para acceder a localhost; Cloud Agent no accede al equipo local.
+
+## Depuración → Mejora (5 minutos)
+
+Colocar breakpoints en ProductService.delete, handleConflict y handleMethodArgumentNotValid:
+
+- DELETE disponible entra al servicio, lanza la excepción y llega a handleConflict; no pasa por repository.delete.
+- POST inválido llega al handler de validación antes de entrar al método create del controller.
+- Para el fallo inesperado, ejecutar GlobalExceptionHandlerTest en Debug y observar handleUnexpected. Buscar instance en el log y compararlo con el JSON seguro.
+
+| Síntoma | Hipótesis y corrección |
+| --- | --- |
+| El handler no se ejecuta | Revisar @RestControllerAdvice y que su paquete esté bajo DemoApplication |
+| Spring informa handlers ambiguos | No duplicar @ExceptionHandler para errores que ya atiende la clase base; usar @Override |
+| Se devuelve 500 ante cualquier error | Revisar que las excepciones específicas y estados MVC conserven su tratamiento |
+| El JSON inválido no tiene errors | Es esperado: no se pudo construir y validar el DTO |
+| Un campo tiene varios mensajes | Es esperado: errors contiene una lista por campo |
+| Swagger muestra 409 donde no corresponde | Revisar anotaciones de cada operación y override-with-generic-response |
+| DELETE sigue fallando después de editar | Comprobar en GET que available quedó realmente en false |
+
+Mejora: redactar mensajes que indiquen una acción posible, sin exponer detalles técnicos. Continuar en los [laboratorios](../labs/README.md).
+
+## Tiempo y alcance de la práctica
+
+| Bloque | Minutos |
+| --- | ---: |
+| Problema, análisis y diseño | 5 |
+| Excepciones y regla de negocio | 10 |
+| Manejador y ProblemDetail | 15 |
+| Validación por campo y errores de entrada | 10 |
+| Pruebas en Swagger UI y frontend | 10 |
+| Depuración y mejora | 5 |
+| Margen para labs | 5 |
+| **Total máximo** | **60** |
+
+Estudia la documentación y el frontend mientras recorres las clases y ejecutas las pruebas. Puedes volver a este README para repasar los conceptos después de la práctica. Si la demo ocupa todo el bloque, continúa los labs en casa.
+
+## Ejecución y verificaciones reproducibles
+
+Desde demo, con Maven 3 y JDK 21 en PATH:
+
+```powershell
+$env:DB_URL = 'jdbc:mysql://localhost:3306/commerce_s07'
+$env:DB_USERNAME = 'tu_usuario'
+$env:DB_PASSWORD = 'tu_clave_local'
+mvn spring-boot:run
+```
+
+En Bash:
+
+```bash
+export DB_URL='jdbc:mysql://localhost:3306/commerce_s07'
+export DB_USERNAME='tu_usuario'
+export DB_PASSWORD='tu_clave_local'
+mvn spring-boot:run
+```
+
+| Comando | Propósito |
+| --- | --- |
+| mvn verify | Validación y manejo de errores con MockMvc, sin base, y empaquetado |
+| mvn -Pmysql-it verify | Añadir CRUD, rollback, conservación de datos y contrato OpenAPI con MySQL real |
+
+Las pruebas de integración requieren scripts y variables. Usan puerto aleatorio para no depender de 8080 y limpian solo sus propios IDs. No editar el catálogo simultáneamente. La prueba de 500 simula el fallo y puede imprimir un stack trace esperado en el log; debe terminar aprobada y sin ese detalle en la respuesta HTTP.
+
+Stop en IntelliJ o Ctrl+C detiene la aplicación; los datos permanecen en MySQL. No se añaden autenticación, autorización, paginación ni soluciones de laboratorios.
+
+### Resultado de la verificación de esta demo
+
+Se ejecutó **mvn -o -B -ntp -Pmysql-it verify** con JDK 21 y Maven Bundled: **BUILD SUCCESS**, con **27 pruebas aprobadas** (12 aisladas y 15 de integración contra MySQL real). Incluye errores 400/404/409/500, estados MVC, CRUD, rollback, conservación de datos y contrato OpenAPI.
+
+Se verificó la sintaxis de app.js con node --check y se ejecutaron seis escenarios de consumo HTTP con respuestas simuladas: validación por campo, conflicto, fallo interno con referencia, cuerpo no JSON, 204 vacío y éxito JSON. Esta comprobación no equivale a una revisión visual en navegador, que no se realizó. Al finalizar permanecieron las tres categorías y los seis productos semilla.
+
+En la revisión posterior del frontend se ejecutaron además ocho escenarios con DOM y fetch simulados: 400 en formulario, 409 y 404 en borrado, 500 con referencia, cuerpo no JSON, fallo de conexión, DELETE 204 y validación local que impide enviar. Se comprobó el destino del mensaje, la conservación del diálogo ante error y la recuperación de los botones. No se modificó el frontend ni se realizó una revisión visual en navegador en esta revisión; los pasos de DevTools anteriores son la guía para reproducirla en clase.
