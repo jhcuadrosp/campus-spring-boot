@@ -109,6 +109,60 @@ productRepository.delete(product);
 
 Antes, el servicio construía ResponseStatusException con un estado HTTP. Ahora expresa el problema con una excepción propia; el manejador decide cómo representarlo en HTTP. El controller sigue delegando sin bloques try/catch repetidos.
 
+### ResourceNotFoundException: cómo se implementó el recurso inexistente
+
+**Qué aprenderás:** conectar la clase que representa el problema con el lugar que lo detecta y con la respuesta que recibe el cliente.
+
+1. **Definición de la clase:** abre [exception/ResourceNotFoundException.java](src/main/java/edu/jhcp/springboot/commerce/exception/ResourceNotFoundException.java). Esta clase fue creada en el proyecto, dentro del paquete edu.jhcp.springboot.commerce.exception. Extiende RuntimeException y su constructor conserva el mensaje con super(message).
+2. **Creación del objeto y lanzamiento:** abre [ProductService.java](src/main/java/edu/jhcp/springboot/commerce/service/ProductService.java). En findEntity, el repositorio busca el producto y orElseThrow crea y lanza la excepción cuando no existe. findCategory hace lo mismo con la categoría.
+3. **Operaciones afectadas:** findById, update y delete necesitan un producto existente; create y update necesitan una categoría existente. No se lanza esta excepción cuando un filtro devuelve una lista vacía.
+4. **Control personalizado:** en [GlobalExceptionHandler.java](src/main/java/edu/jhcp/springboot/commerce/exception/GlobalExceptionHandler.java), handleNotFound tiene @ExceptionHandler(ResourceNotFoundException.class). Recibe la excepción y devuelve problem(HttpStatus.NOT_FOUND, exception.getMessage()).
+5. **Resultado observable:** HTTP 404 y un ProblemDetail con el mensaje «Producto no encontrado» o «Categoría no encontrada». El mensaje se publica porque lo definimos nosotros; no proviene de una excepción técnica de la base de datos.
+
+Fragmento real de findEntity:
+
+```java
+return productRepository.findById(id)
+        .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado"));
+```
+
+El archivo define el tipo de excepción; **new crea el objeto cuando ocurre el problema**. No se crea un objeto de esta excepción para cada petición correcta.
+
+**Compruébalo:** consulta un ID numérico que hayas confirmado inexistente. Coloca breakpoints en findEntity y handleNotFound. Para el caso de categoría, envía un POST válido con un categoryId positivo inexistente: un body inválido se rechaza con 400 antes de llegar al servicio.
+
+### BusinessConflictException: cómo se implementó la regla de borrado
+
+**Qué aprenderás:** diferenciar «el recurso no existe» de «existe, pero su estado no permite esta operación».
+
+1. **Definición de la clase:** abre [exception/BusinessConflictException.java](src/main/java/edu/jhcp/springboot/commerce/exception/BusinessConflictException.java). Es la segunda excepción creada en el proyecto; extiende RuntimeException y recibe un mensaje de negocio.
+2. **Detección y lanzamiento:** en ProductService.delete se obtiene primero el producto. Si product.isAvailable() es true, se crea la excepción con new y se lanza con throw. repository.delete solo se ejecuta si se supera esa condición.
+3. **Control personalizado:** handleConflict, en GlobalExceptionHandler, recibe BusinessConflictException mediante @ExceptionHandler y la traduce a HttpStatus.CONFLICT.
+4. **Resultado observable:** HTTP 409 y un mensaje que indica cambiar available a false mediante PUT. El producto permanece en la base.
+
+El método de control ya implementado es:
+
+```java
+@ExceptionHandler(BusinessConflictException.class)
+public ProblemDetail handleConflict(BusinessConflictException exception) {
+    return problem(HttpStatus.CONFLICT, exception.getMessage());
+}
+```
+
+**Compruébalo:** crea un producto propio disponible, intenta borrarlo, desactívalo con PUT y repite DELETE. Debes observar 409 y luego 204. Si el ID no existe, el flujo falla primero en findEntity y responde 404, antes de comprobar available.
+
+### Qué piezas necesitas para una excepción personalizada
+
+Las dos implementaciones anteriores siguen la misma secuencia:
+
+| Pieza | Dónde se implementó | Para qué sirve |
+| --- | --- | --- |
+| Tipo de excepción | Una clase en exception/ que extiende RuntimeException | Dar un nombre al problema |
+| Condición y lanzamiento | Un método de ProductService | Detectar cuándo ocurre y detener la operación |
+| Traducción a HTTP | Un método de GlobalExceptionHandler con @ExceptionHandler | Elegir el estado y construir la respuesta |
+| Descripción y comprobación | Anotaciones del controller y pruebas | Publicar el contrato y verificar el comportamiento |
+
+Crear únicamente la clase no define una respuesta 404 o 409. Tampoco basta con documentar ese código en Swagger: el handler debe implementarlo. GlobalExceptionHandler es una clase de control; ProblemDetail y ValidationProblemDetail son cuerpos de respuesta, **no excepciones que debas lanzar**.
+
 ### Propagación y transacciones
 
 ```text
@@ -209,6 +263,14 @@ Cuando @Valid detecta restricciones incumplidas en ProductRequest, Spring MVC pr
 
 getBindingResult().getFieldErrors() permite recorrer los errores asociados a campos. Cada error aporta el nombre del campo y su mensaje. No publicamos el valor rechazado ni los datos internos del validador.
 
+**Origen:** esta clase pertenece a Spring (org.springframework.web.bind.MethodArgumentNotValidException). No creamos un archivo con ese nombre ni escribimos new MethodArgumentNotValidException en el servicio.
+
+**Dónde se provoca en esta aplicación:** ProductRequest declara restricciones como @NotBlank y @DecimalMin; los parámetros de create y update en ProductController están marcados con @Valid @RequestBody. Spring construye el DTO, lo valida y lanza la excepción si incumple restricciones.
+
+**Qué implementamos para controlarla:** GlobalExceptionHandler sobrescribe handleMethodArgumentNotValid con @Override. Recorre los errores, agrupa los mensajes por campo, construye ValidationProblemDetail y utiliza super.handleExceptionInternal para responder conservando estado y encabezados. Esta llamada a super evita pasar por nuestro tratamiento genérico y perder el mapa errors.
+
+**Cómo comprobarlo:** enviar un JSON bien formado con name vacío y price negativo. Esperar 400 con errors.name y errors.price. El breakpoint del handler se activa antes de ejecutar el cuerpo del método create del controller.
+
 ### ValidationProblemDetail: extender el cuerpo estándar
 
 La clase hereda de ProblemDetail y añade una propiedad errors. Su constructor usa super(problem) para copiar los campos estándar y su getter publica errors en el JSON.
@@ -246,6 +308,50 @@ El UUID es ilustrativo; cada respuesta recibe uno nuevo. errors es una extensió
 | HttpMediaTypeNotSupportedException | Se envía text/plain donde se necesita JSON | La clase base conserva 415 |
 
 instanceof permite reconocer el tipo concreto de la excepción dentro del tratamiento común. Los mensajes técnicos de Spring no se copian directamente al cliente: pueden contener nombres de clases, valores recibidos u otros detalles internos.
+
+### Origen e implementación del control de cada error MVC
+
+Las excepciones de esta sección **ya existen en Spring**. No debes crear sus clases. Lo que personalizamos es su respuesta dentro de GlobalExceptionHandler. ResponseEntityExceptionHandler identifica el error y conserva su estado; nuestro handleExceptionInternal adapta el cuerpo.
+
+| Excepción y origen | Dónde se genera en el flujo | Qué implementamos | Cómo comprobarla |
+| --- | --- | --- | --- |
+| HttpMessageNotReadableException — org.springframework.http.converter | Al leer el body antes de construir correctamente ProductRequest | Una rama instanceof en handleExceptionInternal devuelve un detalle seguro sobre JSON inválido y mantiene 400 | POST con Content-Type application/json y cuerpo incompleto, por ejemplo `{"name":` |
+| TypeMismatchException — org.springframework.beans; en parámetros MVC puede llegar como MethodArgumentTypeMismatchException, una subclase | Al convertir un @PathVariable o @RequestParam al tipo Java | Una rama instanceof TypeMismatchException devuelve un detalle de tipo inválido y mantiene 400 | GET /api/products/abc o /api/products/by-price?maxPrice=texto |
+| MissingServletRequestParameterException — org.springframework.web.bind | Al resolver un @RequestParam obligatorio que no llegó | Una rama instanceof devuelve un detalle de parámetro ausente y mantiene 400 | GET /api/products/by-price sin maxPrice |
+| HttpRequestMethodNotSupportedException — org.springframework.web | Al resolver una ruta existente con un método no permitido | Se reutiliza el despacho de la clase base; el case 405 del switch personaliza el texto y se conservan los headers | PATCH /api/products/1: 405 y encabezado Allow; no se ejecuta una actualización |
+| HttpMediaTypeNotSupportedException — org.springframework.web | Al buscar cómo leer un body cuyo Content-Type no tiene un convertidor adecuado | Se reutiliza la clase base; el case 415 del switch explica que se envíe JSON | POST /api/products con Content-Type text/plain y cuerpo de texto: 415 |
+
+Para observar la diferencia entre los dos primeros casos: un JSON mal formado no permite construir el DTO; un ID como abc no se puede convertir a Long. Ninguno requiere lanzar una excepción propia en ProductService.
+
+### Otros errores cubiertos por la clase base
+
+El handler también prepara respuestas seguras para otros errores MVC mediante el estado recibido. Estos casos reutilizan el soporte de Spring; no implican que hayamos creado una excepción o un método @ExceptionHandler para cada uno.
+
+- **NoResourceFoundException / NoHandlerFoundException:** pertenecen a Spring MVC y representan recursos estáticos o rutas no encontrados, según cómo se resuelva la petición. Llegan al tratamiento heredado de 404 y al case 404 de handleExceptionInternal. Son distintos de ResourceNotFoundException: esa excepción propia significa que falta un registro de negocio dentro de una ruta válida. Para explorar la diferencia, compara una ruta inexistente con /api/products/ID_NUMÉRICO_INEXISTENTE.
+- **HttpMediaTypeNotAcceptableException:** pertenece a Spring y se relaciona con un formato de respuesta solicitado mediante Accept que la aplicación no puede producir. El case 406 selecciona un mensaje seguro. No es lo mismo que 415: Accept pide el formato de salida y Content-Type describe el cuerpo enviado. La representación final depende de la negociación de contenido; no asumas que un cliente que rechaza JSON recibirá siempre un cuerpo JSON.
+- **HttpMessageNotWritableException:** pertenece a org.springframework.http.converter y puede ocurrir al escribir una respuesta. La clase base lo trata como un error del servidor; nuestro código prepara un mensaje seguro y registra el fallo si el estado es 5xx. Si la respuesta ya fue enviada o el cliente se desconectó, no se puede garantizar reemplazarla por otro cuerpo.
+
+Los casos principales 400/404/405/409/415 y el respaldo de 500 tienen pruebas específicas en la demo. Los ejemplos adicionales anteriores explican el alcance heredado; no se añaden rutas artificiales ni se afirma haber probado todos los posibles errores de Spring.
+
+### IllegalStateException y el respaldo para fallos inesperados
+
+**Origen:** IllegalStateException y Exception pertenecen a Java (java.lang). No se crearon como clases del proyecto. Exception es el tipo general que recibe handleUnexpected; IllegalStateException es el tipo concreto usado para simular un fallo.
+
+**Dónde se crea el fallo de ejemplo:** en [GlobalExceptionHandlerTest.java](src/test/java/edu/jhcp/springboot/commerce/GlobalExceptionHandlerTest.java), el método hidesUnexpectedFailureAndAssignsAnOccurrenceReference configura el servicio simulado con thenThrow(new IllegalStateException(...)). La excepción no se lanza desde un endpoint especial ni se incorpora como una regla del CRUD.
+
+**Qué se implementó:** @ExceptionHandler(Exception.class) en handleUnexpected prepara un ProblemDetail con estado 500 y detalle genérico. Registra la excepción completa en el log junto con instance; no usa exception.getMessage() como mensaje público. Los errores de MVC con tratamiento específico siguen el recorrido de la clase base, no se convierten indiscriminadamente en 500.
+
+**Cómo comprobarlo:** ejecuta esa prueba y revisa que el detalle técnico aparezca en el log pero no en el JSON. La prueba valida status=500, instance y ausencia del mensaje interno.
+
+En [ProductCrudMySqlIT.java](src/test/java/edu/jhcp/springboot/commerce/ProductCrudMySqlIT.java) también se lanza IllegalStateException dentro de rollsBackEvenAfterSqlWasSentToMySql. Allí su propósito es verificar rollback con TransactionTemplate: assertThrows captura la excepción en la prueba. Ese escenario no pasa por un controller y **no prueba una respuesta HTTP 500**.
+
+### Cómo elegir el mecanismo de control
+
+1. Si el problema pertenece al negocio y el proyecto necesita expresarlo, revisa cómo definimos una clase propia, la lanzamos desde el servicio y la asociamos a un @ExceptionHandler.
+2. Si Spring ya detecta el problema HTTP, reutiliza su excepción. En esta demo se personaliza mediante @Override de los métodos de ResponseEntityExceptionHandler, sin duplicar su @ExceptionHandler.
+3. Para un fallo inesperado del flujo MVC, utiliza el respaldo seguro y consulta los logs. No clasifiques cualquier fallo técnico como 400 o 409 para ocultarlo.
+
+**Comprueba lo aprendido:** elige un caso y señala tres lugares: dónde se define el tipo, dónde se crea o lanza el objeto y dónde se decide la respuesta. Si la clase viene de Spring o Java, explica que su definición está en la dependencia o el JDK, no en una clase creada por ti.
 
 ### Fallos inesperados y logs
 
