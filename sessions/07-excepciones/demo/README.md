@@ -422,7 +422,44 @@ getBindingResult().getFieldErrors() permite recorrer los errores asociados a cam
 
 ### ValidationProblemDetail: extender el cuerpo estándar
 
-La clase hereda de ProblemDetail y añade una propiedad errors. Su constructor usa super(problem) para copiar los campos estándar y su getter publica errors en el JSON.
+**ValidationProblemDetail extiende ProblemDetail porque necesitamos conservar la estructura estándar del error y añadir los mensajes de validación de cada campo.** No necesitamos declarar de nuevo type, title, status, detail e instance.
+
+Abre [ValidationProblemDetail.java](src/main/java/edu/jhcp/springboot/commerce/dto/ValidationProblemDetail.java) e identifica estas responsabilidades:
+
+| Elemento | Procedencia y responsabilidad |
+| --- | --- |
+| ProblemDetail | Clase de Spring Framework, en org.springframework.http. Representa los campos del formato Problem Details de RFC 9457 |
+| ValidationProblemDetail | Clase propia de Commerce API, en el paquete dto. Especializa esa representación para los fallos de validación |
+| extends ProblemDetail | Herencia de Java: ValidationProblemDetail es también un ProblemDetail y reutiliza sus propiedades y métodos |
+| errors | Propiedad adicional propia de la aplicación, que relaciona cada campo inválido con sus mensajes |
+
+El estándar describe el formato de intercambio; **ProblemDetail es la clase Java que Spring proporciona para representarlo**. La herencia reutiliza esa representación, pero el manejador sigue siendo responsable de asignar valores adecuados y devolver un estado HTTP coherente con status.
+
+#### ¿Qué hace el constructor?
+
+Este fragmento ya está implementado en la clase:
+
+```java
+public ValidationProblemDetail(ProblemDetail problem, Map<String, List<String>> errors) {
+    super(problem);
+    this.errors = errors;
+}
+```
+
+1. **problem:** recibe el cuerpo base que GlobalExceptionHandler ya preparó con estado 400, título, detalle, tipo e identificador de ocurrencia.
+2. **super(problem):** llama al constructor de copia de ProblemDetail e inicializa la parte heredada con esos datos. No guarda un objeto anidado llamado problem en la respuesta ni vuelve a generar el UUID.
+3. **this.errors = errors:** asigna los mensajes por campo a la propiedad adicional de nuestra clase.
+4. **getErrors():** permite que la serialización incluya errors junto a los campos heredados, en el mismo objeto JSON. @Schema documenta esa propiedad en OpenAPI; no ejecuta la validación ni produce los mensajes.
+
+**Esta clase no es una excepción y no valida el DTO.** Representa el cuerpo de respuesta. Spring MVC produce MethodArgumentNotValidException cuando falla la validación; handleMethodArgumentNotValid recoge sus mensajes y construye ValidationProblemDetail para enviarlos al cliente.
+
+#### ¿Es obligatorio crear una subclase?
+
+No. ProblemDetail ya permite añadir propiedades de extensión mediante setProperty. En esta demo elegimos una clase propia para declarar explícitamente el tipo de errors y facilitar su lectura y documentación en OpenAPI. Los errores 404 y 409 siguen utilizando ProblemDetail directamente porque no necesitan mensajes de validación por campo.
+
+RFC 9457 admite miembros adicionales: errors es una extensión definida por nuestra API, no un campo estándar obligatorio. Extendemos el cuerpo sin reemplazar sus campos comunes. Consulta [RFC 9457, miembros de extensión](https://www.rfc-editor.org/rfc/rfc9457.html#section-3.2).
+
+**Idea clave:** ProblemDetail aporta la estructura común del error; ValidationProblemDetail la reutiliza y añade qué campos debes corregir.
 
 El tipo **Map<String, List<String>>** significa: cada nombre de campo se asocia a una lista de mensajes. Un mismo campo puede fallar más de una restricción.
 
@@ -541,20 +578,52 @@ El 500 está documentado a nivel de cada controller. El 409 solo pertenece a DEL
 
 ### Qué significa cada propiedad de application.properties
 
+**Atención a la versión:** el application.properties actual conserva las cuatro claves antiguas server.error.include-*. Desde Spring Boot 4.0 se reemplazaron por spring.web.error.include-*. Los metadatos de la versión 4.1.2 del proyecto señalan ese reemplazo. El siguiente bloque muestra los nombres correctos para nuestra versión; la actualización del archivo de configuración queda pendiente y no se ha realizado en esta revisión documental.
+
 ```properties
 springdoc.paths-to-match=/api/**
 springdoc.swagger-ui.path=/swagger-ui.html
+# Documentación de respuestas: no modifica la ejecución del advice.
 springdoc.override-with-generic-response=false
-server.error.include-message=never
-server.error.include-binding-errors=never
-server.error.include-stacktrace=never
-server.error.include-exception=false
+# Protección del mecanismo de error de respaldo de Spring Boot 4.
+spring.web.error.include-message=never
+spring.web.error.include-binding-errors=never
+spring.web.error.include-stacktrace=never
+spring.web.error.include-exception=false
 ```
 
 - **paths-to-match:** incluye en el contrato las operaciones bajo /api/; no bloquea otras rutas. La tienda sigue en /.
 - **swagger-ui.path:** conserva el punto de entrada a Swagger UI, que puede redirigir a /swagger-ui/index.html.
 - **override-with-generic-response=false:** evita que springdoc añada automáticamente respuestas del advice a todas las operaciones. Documentamos los errores aplicables explícitamente en los controllers.
-- **server.error.include-...:** limita lo que puede publicar el mecanismo de error de respaldo de Boot. No genera nuestro ProblemDetail ni sustituye el advice.
+
+#### springdoc.override-with-generic-response=false: controlar la documentación
+
+Esta propiedad pertenece a **springdoc-openapi**, no al manejo de excepciones de Spring MVC. Con true, springdoc incorpora automáticamente respuestas del @ControllerAdvice a las respuestas generadas en OpenAPI. Con false desactivamos esa incorporación y describimos los errores donde corresponden mediante @ApiResponse y @ApiResponses.
+
+Por ejemplo, el conflicto 409 de nuestra regla de negocio se documenta en DELETE de productos, no en todos los GET. **false no desactiva @RestControllerAdvice, no impide capturar excepciones y no cambia los estados que devuelve la API.** Cambia el contrato generado que presenta Swagger UI. Referencia: [propiedades de springdoc](https://springdoc.org/properties.html).
+
+#### ¿Qué significa fallback y qué protegen las propiedades de Boot?
+
+**Fallback** significa mecanismo de respaldo. Spring Boot dispone de un tratamiento de errores, normalmente mediante /error, para las peticiones que llegan a ese mecanismo. No es una segunda ejecución obligatoria después de nuestro advice: si GlobalExceptionHandler resuelve la excepción y devuelve una respuesta, esa respuesta ya está definida.
+
+Las siguientes propiedades pertenecen a **Spring Boot** y controlan información incluida por su mecanismo de respaldo:
+
+| Propiedad para Boot 4.1 | Efecto del valor configurado |
+| --- | --- |
+| spring.web.error.include-message=never | No incluir el atributo message con el mensaje del error |
+| spring.web.error.include-binding-errors=never | No incluir el atributo errors con los errores de enlace o validación que recoge el respaldo |
+| spring.web.error.include-stacktrace=never | No incluir trace, la traza técnica de llamadas y lugares donde ocurrió el fallo |
+| spring.web.error.include-exception=false | No incluir exception, el nombre de la clase de excepción |
+
+**never** es una opción de inclusión que significa «nunca»; **false** es un valor booleano que desactiva la inclusión del nombre de la excepción. Estos valores coinciden con los valores predeterminados documentados para Boot 4.1; escribirlos explícitamente comunica la intención. Las claves antiguas no deben usarse como garantía de que esa configuración se está aplicando. Referencia: [propiedades de Spring Boot 4.1](https://docs.spring.io/spring-boot/4.1/appendix/application-properties/index.html).
+
+#### ¿Por qué seguimos enviando detail y errors en nuestro JSON?
+
+Estas propiedades **no eliminan los campos que construimos en GlobalExceptionHandler**. Nuestro detail contiene un mensaje elegido por la aplicación; errors en ValidationProblemDetail contiene únicamente los mensajes por campo seleccionados por el manejador. No son atributos añadidos por el respaldo de Boot.
+
+Tampoco desactivan los logs: log.error puede registrar el detalle técnico del fallo en el servidor mientras el cliente recibe un mensaje seguro y su referencia instance. El código del advice debe seguir evitando publicar SQL, trazas o mensajes técnicos sin filtrar.
+
+**Comprueba lo aprendido:** envía un POST con nombre vacío y precio negativo. Debes recibir 400 con detail y errors porque los construye nuestro manejador. Revisa también en Swagger UI que DELETE documenta el 409. Estas comprobaciones verifican el advice y la documentación; no demuestran por sí solas el funcionamiento del respaldo /error.
 
 No habilitamos spring.mvc.problemdetails.enabled: hemos registrado nuestro propio manejador que extiende ResponseEntityExceptionHandler. Evitamos configurar un segundo manejador automático para el mismo propósito.
 
