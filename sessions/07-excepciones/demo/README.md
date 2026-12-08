@@ -33,6 +33,70 @@ Un cliente necesita distinguir «corrige el precio», «el producto no existe»,
 
 El JSON de éxito permanece igual. Lo que cambia es el contrato de errores y la condición para borrar.
 
+## Antes del recorrido: ¿qué es @RestControllerAdvice?
+
+**@RestControllerAdvice es una anotación de Spring Framework que permite definir comportamiento compartido para los controllers y escribir las respuestas directamente en el cuerpo HTTP. En esta demo la usamos para centralizar el manejo de excepciones.**
+
+Su import es:
+
+```java
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+```
+
+No pertenece a Java, Jakarta Validation, OpenAPI ni Swagger. Ya está disponible con las dependencias web de Spring de este proyecto; no necesitas agregar otra biblioteca.
+
+### ¿Qué significa y para qué sirve?
+
+En este contexto, **advice** significa comportamiento que se aplica de forma compartida a los controllers. Piensa en una oficina de atención de errores: los controllers reciben las peticiones y, si se propaga una excepción que puede manejarse, Spring busca el método apropiado en esa oficina.
+
+La anotación combina dos funciones:
+
+| Componente | Función |
+| --- | --- |
+| @ControllerAdvice | Permite compartir métodos de manejo entre controllers y registrar esa clase en Spring mediante el escaneo de componentes |
+| @ResponseBody | Indica que los valores devueltos se escriben en el cuerpo HTTP, en lugar de interpretarse como nombres de vistas |
+
+En nuestra API, los convertidores de Spring serializan ProblemDetail como JSON. La anotación no define por sí sola el formato del error, el mensaje ni el estado HTTP: estos se construyen en los métodos del manejador.
+
+### ¿Cómo se aplica en esta demo?
+
+1. **Ubica la clase:** abre [GlobalExceptionHandler.java](src/main/java/edu/jhcp/springboot/commerce/exception/GlobalExceptionHandler.java), dentro de edu.jhcp.springboot.commerce.exception. Ese paquete está bajo el de DemoApplication, por lo que Spring lo encuentra al escanear la aplicación.
+2. **Identifica la anotación:** @RestControllerAdvice está sobre la clase. No necesitas repetirla en ProductController ni en CategoryController.
+3. **Identifica los métodos:** @ExceptionHandler indica qué tipo de excepción atiende cada método. Por ejemplo, handleConflict recibe BusinessConflictException y construye la respuesta 409.
+4. **Revisa la herencia:** esta clase extiende ResponseEntityExceptionHandler para aprovechar el manejo de errores de Spring MVC. Esa herencia es una decisión de nuestra implementación, no un requisito obligatorio para usar @RestControllerAdvice.
+5. **Comprueba el recorrido:** intenta borrar un producto propio disponible. El servicio lanza BusinessConflictException; Spring invoca handleConflict y el cliente recibe el ProblemDetail con estado 409.
+
+Fragmento de la implementación existente, con el resto de métodos omitido:
+
+```java
+@RestControllerAdvice
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    @ExceptionHandler(BusinessConflictException.class)
+    public ProblemDetail handleConflict(BusinessConflictException exception) {
+        return problem(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    // Otros handlers y el método privado problem ya están definidos en esta clase.
+}
+```
+
+El método problem es un helper propio de la demo que construye el cuerpo; no viene de @RestControllerAdvice. Este fragmento muestra la relación entre las piezas y no debe copiarse como una clase completa.
+
+### Diferencia entre las tres anotaciones
+
+| Anotación | Dónde se coloca | Qué hace en esta aplicación |
+| --- | --- | --- |
+| @RestController | Sobre ProductController o CategoryController | Declara un controller que atiende rutas y escribe respuestas HTTP |
+| @RestControllerAdvice | Sobre GlobalExceptionHandler | Declara la clase que comparte el manejo de errores entre controllers |
+| @ExceptionHandler | Sobre un método del manejador | Indica el tipo de excepción que ese método atiende |
+
+**No son obligatorias para que exista una API.** Elegimos @RestControllerAdvice para organizar el manejo global y evitar repetirlo en cada controller. @ExceptionHandler también puede usarse dentro de un controller para un tratamiento local; en esta demo centralizamos los casos compartidos.
+
+Sin filtros de selección, el advice se aplica de forma general a los controllers dentro del flujo MVC. No captura errores de arranque, de cualquier hilo de Java ni problemas que ya hayan sido resueltos antes. Tampoco crea endpoints ni sustituye a @Valid.
+
+**Comprueba lo aprendido:** ¿qué sucedería si solo agregas @RestControllerAdvice a una clase vacía? Spring podría detectarla, pero no habrías definido un tratamiento personalizado. Para atender una excepción necesitas un método adecuado o el manejo heredado de una clase base.
+
 ## Recorrido de aprendizaje: archivos y resultados
 
 Abre los archivos en este orden. En cada paso identifica el cambio respecto a la sesión 06, comprende el concepto aplicado y realiza la comprobación indicada.
@@ -210,6 +274,23 @@ BusinessConflictException tiene su handler para 409. El handler de Exception act
 
 ResponseEntityExceptionHandler es una clase de Spring que ya conoce excepciones habituales de MVC. La extendemos para reutilizar ese despacho y los encabezados HTTP.
 
+**Sí: handleMethodArgumentNotValid y handleExceptionInternal son métodos heredados de ResponseEntityExceptionHandler.** Nuestra clase sobrescribe su implementación para personalizar las respuestas.
+
+La herencia evita que registremos y resolvamos desde cero cada excepción del framework. No es obligatoria para crear un advice: la utilizamos porque necesitamos adaptar tanto errores propios como errores estándar de Spring MVC.
+
+| Método en GlobalExceptionHandler | ¿Sobrescribe un método del padre? | Mecanismo utilizado | Responsabilidad |
+| --- | --- | --- | --- |
+| handleMethodArgumentNotValid | Sí | @Override | Crear errors con los mensajes de validación del DTO |
+| handleExceptionInternal | Sí | @Override | Adaptar el cuerpo de otros errores MVC manteniendo estado y headers |
+| handleNotFound | No; es propio | @ExceptionHandler(ResourceNotFoundException.class) | Traducir el recurso de negocio inexistente a 404 |
+| handleConflict | No; es propio | @ExceptionHandler(BusinessConflictException.class) | Traducir el conflicto de negocio a 409 |
+| handleUnexpected | No; es propio | @ExceptionHandler(Exception.class) | Responder con un 500 seguro ante una excepción sin tratamiento más específico |
+| problem | No; es un helper privado | Llamada Java normal | Construir los campos comunes de ProblemDetail |
+
+**@Override y @ExceptionHandler no son equivalentes.** @Override pertenece a Java y comprueba una relación de herencia. @ExceptionHandler pertenece a Spring MVC y asocia un tipo de excepción con un método que puede resolverla.
+
+La clase padre ya incluye un método handleException con @ExceptionHandler para las excepciones MVC que soporta. Ese método distribuye el tratamiento hacia métodos especializados, como handleMethodArgumentNotValid. Como lo sobrescribimos, Java ejecuta nuestra versión. Por eso no añadimos un segundo @ExceptionHandler para esa misma excepción.
+
 **@Override pertenece a Java:** pide al compilador comprobar que estamos sobrescribiendo un método heredado. No registra por sí misma un handler.
 
 En GlobalExceptionHandler sobrescribimos:
@@ -222,6 +303,72 @@ No añadimos otro @ExceptionHandler a esos métodos: la clase base ya tiene el m
 Sus parámetros representan la excepción, cuerpo, encabezados, estado y contexto de la petición. HttpStatus contiene constantes como NOT_FOUND; HttpStatusCode representa el código de estado; HttpHeaders conserva encabezados como Allow; WebRequest permite trabajar con el contexto web.
 
 La respuesta 405 debe conservar Allow para indicar métodos permitidos. Un handler genérico que devolviera 500 para todo perdería ese significado.
+
+### Tres recorridos diferentes dentro del mismo manejador
+
+```text
+BusinessConflictException lanzada en el servicio
+  → handleConflict, registrado con @ExceptionHandler
+  → problem(409, mensaje) → respuesta
+
+MethodArgumentNotValidException producida por Spring MVC
+  → mecanismo heredado de ResponseEntityExceptionHandler
+  → nuestra versión de handleMethodArgumentNotValid
+  → ValidationProblemDetail con errors
+  → super.handleExceptionInternal → respuesta
+
+HttpMessageNotReadableException producida al leer el JSON
+  → mecanismo heredado de ResponseEntityExceptionHandler
+  → tratamiento especializado heredado para JSON ilegible
+  → nuestra versión de handleExceptionInternal
+  → ProblemDetail seguro
+  → super.handleExceptionInternal → respuesta
+```
+
+**No todos los errores pasan por nuestra versión de handleExceptionInternal.** Los handlers propios retornan directamente el resultado de problem. El de validación llama explícitamente a super.handleExceptionInternal, es decir, al método del padre; así conserva el cuerpo con errors que acaba de construir.
+
+El nombre handleExceptionInternal no significa «manejar solamente errores 500». Es un punto interno de procesamiento de la clase base y puede recibir estados 400, 404, 405, 406, 415 o del servidor.
+
+### Cómo leer handleExceptionInternal paso a paso
+
+Abre el método en GlobalExceptionHandler y sigue este orden:
+
+1. **Recibe el contexto.** exception es el objeto que falló; body es el cuerpo propuesto por el tratamiento heredado; headers son los encabezados; status es el estado ya determinado por ese tratamiento; request representa la petición.
+2. **Selecciona un mensaje general por estado.** El switch usa status.value(). No crea excepciones ni decide qué método las captura: el error ya llegó a este método.
+3. **Afina el mensaje por tipo de excepción.** Las condiciones instanceof reconocen tres casos concretos y sustituyen detail por una explicación más útil.
+4. **Crea safeBody.** El helper problem recibe el mismo status y el detalle seguro. En esta implementación se reemplaza el body recibido para no publicar detalles técnicos.
+5. **Registra los errores del servidor.** Si status.is5xxServerError() es true, escribe la excepción y la referencia instance en el log. Un 400 no entra en esta rama.
+6. **Delega la respuesta final al padre.** super.handleExceptionInternal recibe safeBody, los headers y el status conservados. No vuelve a ejecutar nuestro override ni genera un bucle.
+
+Las tres comprobaciones por tipo son:
+
+| Condición del método | Qué reconoce | Ejemplo | Resultado habitual |
+| --- | --- | --- | --- |
+| exception instanceof HttpMessageNotReadableException | No se pudo leer o convertir el JSON del body | POST con JSON incompleto | 400 y detalle sobre el JSON |
+| exception instanceof TypeMismatchException | No se pudo convertir un parámetro de ruta o query | GET /api/products/abc | 400 y detalle sobre el tipo |
+| exception instanceof MissingServletRequestParameterException | Falta un query obligatorio | GET /api/products/by-price sin maxPrice | 400 y detalle de parámetro ausente |
+
+El resto de los casos utiliza el mensaje del switch, salvo que tenga un tratamiento diferente antes de llegar aquí:
+
+| Rama por estado | Ejemplo de excepción que puede llegar mediante la clase base | Qué conserva o adapta |
+| --- | --- | --- |
+| 400 | Otro error de petición MVC tratado como 400 | Mensaje general de entrada inválida |
+| 404 | NoResourceFoundException o NoHandlerFoundException | Mensaje de recurso o ruta no encontrado |
+| 405 | HttpRequestMethodNotSupportedException | Mensaje de método no permitido y encabezado Allow |
+| 406 | HttpMediaTypeNotAcceptableException | Mensaje sobre el formato de respuesta solicitado |
+| 415 | HttpMediaTypeNotSupportedException | Mensaje sobre el formato del cuerpo enviado |
+| default con 5xx | Por ejemplo, HttpMessageNotWritableException al escribir una respuesta | Mensaje público seguro y registro técnico en logs |
+| default con otro estado | Otro caso cubierto por el tratamiento heredado | Estado original y mensaje general seguro |
+
+El estado no identifica de forma única una excepción: varias clases pueden producir 400. Además, un 404 de ResourceNotFoundException de nuestro negocio utiliza handleNotFound, no esta rama heredada para rutas o recursos MVC.
+
+### Cómo funciona @ExceptionHandler(Exception.class)
+
+Es nuestro respaldo para excepciones del flujo MVC que no tengan un tratamiento más específico aplicable. No se ejecuta después de todos los demás handlers ni recibe todas sus respuestas.
+
+En esta clase, ResourceNotFoundException y BusinessConflictException tienen métodos específicos. Las excepciones MVC conocidas tienen el mecanismo heredado. Una IllegalStateException inesperada, como la simulada en la prueba, llega a handleUnexpected y recibe 500.
+
+El orden de escritura de estos métodos en el archivo no establece esa prioridad. Tampoco se interceptan automáticamente todos los fallos del proceso: una excepción de arranque o de un hilo independiente no queda cubierta por este advice.
 
 ### ¿Qué es ProblemDetail?
 
