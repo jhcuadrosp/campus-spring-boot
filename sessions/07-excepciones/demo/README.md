@@ -605,7 +605,7 @@ El 500 está documentado a nivel de cada controller. El 409 solo pertenece a DEL
 
 ### Qué significa cada propiedad de application.properties
 
-**Atención a la versión:** el application.properties actual conserva las cuatro claves antiguas server.error.include-*. Desde Spring Boot 4.0 se reemplazaron por spring.web.error.include-*. Los metadatos de la versión 4.1.2 del proyecto señalan ese reemplazo. El siguiente bloque muestra los nombres correctos para nuestra versión; la actualización del archivo de configuración queda pendiente y no se ha realizado en esta revisión documental.
+**Configuración para Spring Boot 4.1.2:** application.properties utiliza spring.web.error.include-*. Estas claves reemplazan a las antiguas server.error.include-* desde Boot 4.0. Las conservamos con sus valores predeterminados para dejar explícito qué información omite el mecanismo de respaldo. **Son opcionales para esta práctica y no son un requisito para que funcione GlobalExceptionHandler.**
 
 ```properties
 springdoc.paths-to-match=/api/**
@@ -643,6 +643,8 @@ Las siguientes propiedades pertenecen a **Spring Boot** y controlan información
 | spring.web.error.include-exception=false | No incluir exception, el nombre de la clase de excepción |
 
 **never** es una opción de inclusión que significa «nunca»; **false** es un valor booleano que desactiva la inclusión del nombre de la excepción. Estos valores coinciden con los valores predeterminados documentados para Boot 4.1; escribirlos explícitamente comunica la intención. Las claves antiguas no deben usarse como garantía de que esa configuración se está aplicando. Referencia: [propiedades de Spring Boot 4.1](https://docs.spring.io/spring-boot/4.1/appendix/application-properties/index.html).
+
+**¿Qué pasa si las eliminas?** Sin otra configuración que cambie esos valores, Boot conserva los mismos valores predeterminados y el advice sigue funcionando. Esta demo no declara DevTools. Otros perfiles, variables de entorno o herramientas de desarrollo pueden alterar la configuración efectiva, por lo que no se debe generalizar ese resultado a cualquier proyecto. Para aprender el manejo de excepciones, concéntrate primero en el advice y sus métodos; este bloque solo hace explícita la configuración del respaldo.
 
 #### ¿Por qué seguimos enviando detail y errors en nuestro JSON?
 
