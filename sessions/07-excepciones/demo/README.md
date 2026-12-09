@@ -396,7 +396,34 @@ Ejemplo ilustrativo de 404:
 }
 ```
 
-**URI** es un identificador de recurso. **URN** es una URI que identifica por nombre y no necesariamente abre una página. **UUID** es un identificador generado para distinguir ocurrencias. instance no es un endpoint nuevo ni una URL para descargar el error.
+#### URI, URL y URN: identificar no siempre significa abrir una página
+
+**URI** significa *Uniform Resource Identifier*, o identificador uniforme de recursos. Es una cadena de texto que identifica algo, por ejemplo un producto, un tipo de problema o una ocurrencia concreta de un error.
+
+Una **URL** es una URI que indica cómo localizar un recurso. Una **URN** es una URI que lo identifica mediante un nombre. Por eso no todas las URI son direcciones web que puedas abrir en el navegador.
+
+| Ejemplo | Qué representa |
+| --- | --- |
+| http://localhost:8080/api/products/10 | Una URL y, por tanto, una URI: indica dónde solicitar el producto 10; ese producto puede existir o no |
+| about:blank | La URI usada en nuestro type: dentro de Problem Details indica que utilizamos el significado general del estado HTTP |
+| urn:uuid:9c208b79-065d-4a0a-bf36-291a6e33bd0f | Una URN que identifica una ocurrencia del error mediante un UUID; no proporciona una dirección para consultarla |
+
+**UUID** significa *Universally Unique Identifier*, identificador universalmente único. En nuestra demo generamos uno nuevo para cada cuerpo de error y le anteponemos urn:uuid: para formar su URI.
+
+En ProblemDetail, **type identifica la clase de problema e instance identifica una ocurrencia concreta**. Si consultas dos veces un producto inexistente, ambas respuestas pueden tener type=about:blank y status=404, pero nuestra implementación genera un instance diferente para cada una. No es obligatorio que instance sea la ruta de la petición. En esta demo no es un endpoint nuevo ni una URL para descargar el error.
+
+#### ¿Qué hace URI.create en el código?
+
+La clase **java.net.URI pertenece a Java**, mientras que **org.springframework.http.ProblemDetail pertenece a Spring**. En el método problem de GlobalExceptionHandler se utilizan juntas:
+
+```java
+body.setType(URI.create("about:blank"));
+body.setInstance(URI.create("urn:uuid:" + UUID.randomUUID()));
+```
+
+URI.create convierte el texto en un objeto URI y comprueba su sintaxis. No abre el navegador, no hace una petición HTTP y no comprueba que el recurso exista. UUID.randomUUID() genera el identificador; setInstance lo asigna al cuerpo de error. Al serializar la respuesta, el cliente recibe las URI como cadenas de texto en el JSON.
+
+**Comprueba lo aprendido:** ¿puedes pegar el instance de nuestra respuesta en el navegador para consultar el error? No: identifica la ocurrencia, pero no hemos creado una ruta para consultarla. En los fallos inesperados 500, el manejador registra esa misma referencia en los logs para ayudar a localizar el detalle técnico.
 
 ProblemDetail.forStatusAndDetail(...) crea el cuerpo con estado y detalle; setType fija explícitamente about:blank y setTitle y setInstance completan sus datos. En el helper usamos una expresión switch de Java para seleccionar el título según el estado.
 
