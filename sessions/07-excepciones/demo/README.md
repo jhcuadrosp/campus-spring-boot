@@ -110,8 +110,6 @@ Abre los archivos en este orden. En cada paso identifica el cambio respecto a la
 | 5 | [ProductController.java](src/main/java/edu/jhcp/springboot/commerce/controller/ProductController.java) y [CategoryController.java](src/main/java/edu/jhcp/springboot/commerce/controller/CategoryController.java) | Documentar el contrato de error y el 409 donde corresponde | Swagger muestra application/problem+json |
 | 6 | [application.properties](src/main/resources/application.properties) | Propiedades documentales y protección de respuestas de fallback | Documentación acotada y ausencia de detalles internos |
 | 7 | [app.js](src/main/resources/static/js/app.js) | Leer detail, errors e instance en el cliente | Mensaje del 409 al intentar borrar desde la tienda |
-| 8 | [GlobalExceptionHandlerTest.java](src/test/java/edu/jhcp/springboot/commerce/GlobalExceptionHandlerTest.java) | Fallo simulado con Mockito y respuesta real de MVC | 500 seguro sin crear un endpoint que falle |
-| 9 | [ProductCrudMySqlIT.java](src/test/java/edu/jhcp/springboot/commerce/ProductCrudMySqlIT.java) y [OpenApiMySqlIT.java](src/test/java/edu/jhcp/springboot/commerce/OpenApiMySqlIT.java) | Integración, datos conservados y contrato documentado | Conflicto, corrección, borrado y esquemas |
 
 ### Paso a paso de lo implementado
 

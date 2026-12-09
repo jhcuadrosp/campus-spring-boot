@@ -41,6 +41,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     // La clase base ya detecta esta excepción. Sobrescribimos su tratamiento,
     // sin añadir otro @ExceptionHandler que compita por el mismo tipo.
+    // Spring valida el DTO al procesar @Valid y lo envia acá con BindingResult que contiene las excepciones
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException exception, HttpHeaders headers,
