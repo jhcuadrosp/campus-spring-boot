@@ -6,7 +6,7 @@ Repositorio educativo universitario de **10 sesiones**, dirigido a estudiantes c
 
 ## Estado actual
 
-Las sesiones 01, 02, 03, 04, 05, 06 y 07 tienen demos Maven independientes y laboratorios documentados para practicar sobre la demo de cada sesión. Las demás sesiones están planificadas. El material público no incluye soluciones de laboratorios ni un pom.xml agregador en la raíz.
+Las sesiones 01, 02, 03, 04, 05, 06, 07 y 08 tienen demos Maven independientes y laboratorios documentados para practicar sobre la demo de cada sesión. Las demás sesiones están planificadas. El material público no incluye soluciones de laboratorios ni un pom.xml agregador en la raíz.
 
 ## Herramientas previstas
 
@@ -52,7 +52,7 @@ Conservar material inicial y soluciones separados, usar datos ficticios y docume
 
 ## Evolución de Commerce API
 
-Estado: sesiones 01, 02, 03, 04, 05, 06 y 07 implementadas en sus demos; las demás capacidades están planificadas.
+Estado: sesiones 01, 02, 03, 04, 05, 06, 07 y 08 implementadas en sus demos; las demás capacidades están planificadas.
 Caso transversal: un comercio necesita gestionar y publicar su catálogo, proteger su modificación y ejecutar la aplicación localmente.
 
 | Sesión | Incremento de Commerce API | Evidencia de aprendizaje |
@@ -64,7 +64,7 @@ Caso transversal: un comercio necesita gestionar y publicar su catálogo, proteg
 | [05](sessions/05-api-rest/README.md) | Exponer el catálogo mediante un contrato HTTP comprensible. | Los casos válidos respetan el contrato y las entradas inválidas se rechazan; no se exponen entidades directamente. |
 | [06](sessions/06-openapi-swagger/README.md) | Hacer verificable y explorable el contrato del catálogo. | La especificación describe rutas, cuerpos y estados realmente implementados. |
 | [07](sessions/07-excepciones/README.md) | Ofrecer errores consistentes sin revelar detalles internos. | Pruebas verifican 400, 404 y 409 según el caso y ausencia de stack traces en las respuestas. |
-| [08](sessions/08-security-jwt/README.md) | Autenticar peticiones y validar tokens JWT. | Un token inválido o ausente recibe 401; nunca se registran contraseñas ni tokens completos. |
+| [08](sessions/08-security-jwt/README.md) | Login JWT, tienda pública y administración autenticada de productos y categorías. | Un token inválido, ausente o expirado recibe 401; se mantienen los errores de validación y negocio. |
 | [09](sessions/09-acceso-cors/README.md) | Aplicar permisos por rol y permitir únicamente orígenes explícitos. | Se distinguen 401 y 403; las pruebas cubren roles y preflight sin confundir CORS con autenticación. |
 | [10](sessions/10-despliegue-tomcat/README.md) | Empaquetar y ejecutar Commerce API en un Tomcat externo compatible. | Un tercero reproduce el despliegue, ejecuta una prueba de humo y explica cómo detenerlo. |
 
@@ -72,7 +72,7 @@ Caso transversal: un comercio necesita gestionar y publicar su catálogo, proteg
 
 Cada sesión parte conceptualmente de la anterior, pero su futura demo será autosuficiente. Al preparar una nueva instantánea se copiará solamente la base necesaria, se documentará su procedencia y se validará de forma independiente. Un laboratorio nunca dependerá del build de otra sesión.
 
-Los criterios de cada fila orientan las pruebas; las demos de las sesiones 01, 02, 03, 04, 05, 06 y 07 están implementadas. El catálogo es el alcance obligatorio; pedidos, pagos y logística pueden discutirse como extensiones posteriores al curso.
+Los criterios de cada fila orientan las pruebas; las demos de las sesiones 01, 02, 03, 04, 05, 06, 07 y 08 están implementadas. El catálogo es el alcance obligatorio; pedidos, pagos y logística pueden discutirse como extensiones posteriores al curso.
 
 Cada README de sesión concreta objetivos, límites, actividades y comprobaciones acordes con el nivel de aprendizaje.
 
@@ -129,7 +129,7 @@ Usar [la plantilla de laboratorio](README.md#plantilla-de-laboratorio). Incluir 
 
 ### Material inicial y solución
 
-En sesiones 01, 02, 03, 04, 05, 06 y 07 se trabaja sobre la demo existente; el material público no contiene proyectos separados de inicio ni soluciones. Para otras sesiones, cuando se autorice implementar un laboratorio, labs/lab-NN-tema/README.md será el enunciado. starter/ contendrá un proyecto independiente, compilable, con trabajo pendiente claramente delimitado y sin implementaciones resueltas. Si se entregan pruebas inicialmente fallidas, declarar cuáles y por qué.
+En sesiones 01, 02, 03, 04, 05, 06, 07 y 08 se trabaja sobre la demo existente; el material público no contiene proyectos separados de inicio ni soluciones. Para otras sesiones, cuando se autorice implementar un laboratorio, labs/lab-NN-tema/README.md será el enunciado. starter/ contendrá un proyecto independiente, compilable, con trabajo pendiente claramente delimitado y sin implementaciones resueltas. Si se entregan pruebas inicialmente fallidas, declarar cuáles y por qué.
 
 solution/ será otro proyecto independiente, creado únicamente por solicitud explícita; contendrá la solución de referencia, pruebas y explicación de decisiones. No dependerá de starter/ ni de demos. Un prefijo de carpeta no controla acceso: si la solución debe permanecer reservada al docente, no publicarla en el repositorio visible a estudiantes hasta el momento indicado.
 
@@ -182,7 +182,7 @@ campus-spring-boot/
             └── README.md
 ```
 
-La estructura de sesión se repite para los diez temas del recorrido. Cada demo aloja un proyecto Maven independiente cuando se implementa; los labs de las sesiones 01, 02, 03, 04, 05, 06 y 07 amplían la demo correspondiente. Las sesiones 03, 04, 05, 06 y 07 añaden database/schema.sql y database/data.sql junto a demo/ y labs/. Las demos 04, 05, 06 y 07 incluyen una colección Postman importable y una página web en static/.
+La estructura de sesión se repite para los diez temas del recorrido. Cada demo aloja un proyecto Maven independiente cuando se implementa; los labs de las sesiones 01, 02, 03, 04, 05, 06, 07 y 08 amplían la demo correspondiente. Las sesiones 03, 04, 05, 06 y 07 añaden database/schema.sql y database/data.sql junto a demo/ y labs/. Las demos 04, 05, 06, 07 y 08 incluyen una colección Postman importable y una página web en static/.
 ## Plantillas documentales
 
 ### Plantilla de demo
@@ -192,3 +192,7 @@ Indicar título, sesión, objetivo, prerrequisitos y duración máxima de 60 min
 ### Plantilla de laboratorio
 
 Indicar título, objetivo, conocimientos previos, material inicial y criterios de aceptación. Dividir el trabajo en tareas reanudables con casos de prueba, pistas de depuración y una mejora final. Separar starter y solución de referencia. El avance en clase usa únicamente el tiempo sobrante de la demo; cualquier entrega posterior debe tener plazo explícito. Aplicar la rúbrica de las normas de laboratorios.
+
+## Sesión 08: login y administración
+
+La [demo 08](sessions/08-security-jwt/demo/README.md) explica desde las dependencias hasta el envío de Bearer en cada operación protegida. La tienda es pública y el panel permite administrar productos y categorías después del login. Reutiliza commerce_s03 sin nuevas tablas; no incorpora roles ni CORS todavía. Incluye una nueva colección Postman y tres laboratorios complementarios. Las claves y credenciales se configuran localmente.

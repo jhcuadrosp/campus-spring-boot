@@ -1,55 +1,53 @@
 # Sesión 08 — Introducción a Spring Security y JWT
 
-Estado: planificación documental. Duración institucional: **210 minutos**.
+Commerce API incorpora inicio de sesión y administración autenticada de productos y categorías. Java 21, Spring Boot 4.1.2, Spring Security 7.1.2 administrado por Boot, Maven Bundled (Maven 3) y MySQL real.
 
-## Problema empresarial y objetivo
+## Problema y objetivo
 
-Autenticar peticiones y validar tokens JWT.
+Un visitante consulta el catálogo. Una persona autenticada crea, modifica y elimina productos y categorías desde el panel. Aprenderás a verificar credenciales, emitir un JWT, enviarlo como Bearer y comprobar por qué una petición recibe 401 antes de entrar al controller.
 
-## Prerrequisitos
+## Continuidad
 
-Contrato REST y manejo de errores de sesiones anteriores.
+La demo es un proyecto Maven independiente basado en sesión 07. Reutiliza **commerce_s03**, sin nuevas tablas ni reinicialización. Las modificaciones del catálogo se comparten con las demos conectadas a esa base. La cuenta de práctica se configura mediante variables de entorno y no requiere una entidad User ni una base en memoria.
 
-## Contenidos y límites
+Se mantienen DTO, validación, ProblemDetail, filtros, Swagger UI y la marca @JavierCuadrosTech. La categoría ahora tiene CRUD completo; no se alteran los labs de las sesiones anteriores. No se puede borrar una categoría con productos ni un producto disponible.
 
-Cadena de seguridad, autenticación, contraseñas con hash y validación de firma y expiración JWT.
+## Conceptos y límites
 
-No abordar todavía: Matrices de roles y CORS de sesión 09; sin OAuth completo, refresh tokens ni criptografía artesanal.
+- Autenticación frente a autorización; contraseña con BCrypt.
+- SecurityFilterChain, AuthenticationManager, UserDetailsService y PasswordEncoder.
+- JWT firmado con HS256, claims, JwtEncoder y JwtDecoder.
+- Bearer, validación de firma, emisor y expiración; sesión HTTP STATELESS.
+- Errores en filtros frente a errores dentro de Spring MVC.
+- Tienda pública, login y panel; token en memoria de la pestaña.
+- Roles, CORS, refresh tokens, registro de usuarios y revocación quedan fuera de esta sesión.
 
-## Secuencia de trabajo
+Todos los usuarios autenticados administran el catálogo; llamar «administración» al panel no crea un rol ADMIN. El control por roles se desarrolla en sesión 09.
 
-| Bloque | Minutos | Aplicación |
-| --- | ---: | --- |
-| Desarrollo conceptual | 150 | Explicación del tema, problema, análisis y diseño |
-| Práctica | 60 | Demo con implementación, pruebas, depuración y mejora; labs en el tiempo sobrante |
-| **Total** | **210** | |
+## Práctica de 60 minutos
 
-La demo debe completarse dentro del bloque práctico de 60 minutos. Si termina antes, el resto se utiliza para avanzar en labs; no hay un tiempo mínimo reservado ni obligación de completarlos en clase.
-## Demostración guiada
+| Actividad | Minutos |
+| --- | ---: |
+| Problema y diseño | 5 |
+| Dependencias, cuenta y configuración | 10 |
+| Login y generación de JWT | 15 |
+| Peticiones protegidas y errores | 10 |
+| Swagger, Postman y frontend | 10 |
+| Depuración | 5 |
+| Margen para labs | 5 |
+| **Total** | **60** |
 
-Proteger una operación con tokens de prueba emitidos por un mecanismo didáctico documentado.
+La demo preparada permite recorrer los fragmentos nuevos sin reescribir todo el CRUD. El margen puede ser cero; los labs continúan en casa.
 
-Ver [demo/](demo/README.md). El proyecto se implementará en una etapa posterior.
+## Material y resultados
 
-## Laboratorio de práctica
+- [Demo: ruta paso a paso](demo/README.md): configuración, clases, anotaciones y comprobaciones.
+- [Colección Postman](demo/commerce-s08.postman_collection.json): login, CRUD y fallos.
+- [Tres laboratorios](labs/README.md): identidad, expiración y experiencia de sesión.
+- Tienda en `/`, login y panel en `/admin.html`, Swagger en `/swagger-ui.html`.
 
-Comprobar accesos con token válido, ausente, expirado y firma inválida.
+Criterios: catálogo público sin token; escrituras y `/api/auth/me` con token válido; errores 401 seguros; restricciones 400/404/409 conservadas; categoría con productos no se elimina; ninguna contraseña ni token completo en logs.
 
-Ver [labs/](labs/README.md). Avance durante el tiempo sobrante del bloque práctico de 60 minutos. El material inicial y la solución de referencia se distinguirán según las normas; ninguno se genera ahora.
+La carpeta docs/ queda reservada y excluida de Git. No se añaden soluciones.
 
-## Criterios de aceptación y evidencia
-
-Un token inválido o ausente recibe 401; nunca se registran contraseñas ni tokens completos.
-
-Entregar un registro breve del resultado, un fallo diagnosticado y una mejora justificada. No exigir herramientas ni conceptos de sesiones posteriores.
-
-## Referencias del curso
-
-- [Convenciones](../../COURSE-CONVENTIONS.md)
-- [Evolución de Commerce API](../../README.md#evolución-de-commerce-api)
-- [Arquitectura](../../README.md#arquitectura-progresiva-de-commerce-api)
-- [Normas de laboratorios](../../README.md#normas-de-laboratorios)
-
-## Material de apoyo
-
-La carpeta docs/ de esta sesión queda vacía, reservada para material futuro.
+Referencias: [mapa del curso](../../README.md#evolución-de-commerce-api) y [normas de laboratorios](../../README.md#normas-de-laboratorios).
