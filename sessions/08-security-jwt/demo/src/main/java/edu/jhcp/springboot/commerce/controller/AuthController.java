@@ -28,7 +28,8 @@ public class AuthController {
     @ApiResponse(responseCode = "400", description = "Entrada inválida",
             content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ValidationProblemDetail.class)))
     public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(authService.login(request));
+        TokenResponse token = authService.login(request);
+        return ResponseEntity.ok(token);
     }
 
     @GetMapping("/me")

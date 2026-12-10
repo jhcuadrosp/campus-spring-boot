@@ -14,7 +14,7 @@ La demo independiente parte de la sesión 07. Reutiliza sus entidades, DTO, vali
 
 1. Abre este [pom.xml](pom.xml) como proyecto Maven. Selecciona JDK 21 y **Bundled (Maven 3)**, sin Maven Wrapper.
 2. Conserva MySQL en `localhost:3306/commerce_s03`. No necesitas nuevos scripts ni tablas. Para una instalación desde cero, usa [schema.sql de sesión 03](../../03-introduccion-jpa/database/schema.sql) y [data.sql](../../03-introduccion-jpa/database/data.sql), en ese orden. No reinicialices una base ya preparada.
-3. Configura las variables siguientes en Run → Edit Configurations → Environment variables. Los cambios de productos y categorías serán visibles en las otras demos conectadas a esa misma base.
+3. Revisa los valores locales de application.properties siguiendo los pasos de ejecución desde IntelliJ que aparecen abajo. Si utilizas variables de entorno, la tabla siguiente explica su función. Los cambios de productos y categorías serán visibles en las otras demos conectadas a esa misma base.
 4. Detén otras demos que ocupen 8080 y ejecuta DemoApplication.
 
 | Variable | Uso |
@@ -29,33 +29,19 @@ La demo independiente parte de la sesión 07. Reutiliza sus entidades, DTO, vali
 
 La contraseña se convierte a un hash BCrypt al iniciar. El nombre y la contraseña iniciales no se guardan como filas de MySQL. No publiques las variables ni exportes tokens reales en la colección.
 
-### Ejecución desde PowerShell
+### Ejecutar la demo desde IntelliJ
 
-Ejecuta desde esta carpeta demo, con Java 21 y Maven 3 disponibles. Sustituye los marcadores por tus valores locales:
+Para esta práctica utiliza IntelliJ; no necesitas ejecutar comandos en PowerShell ni Bash.
 
-```powershell
-$env:SPRING_DATASOURCE_USERNAME = 'tu_usuario_mysql'
-$env:SPRING_DATASOURCE_PASSWORD = 'tu_clave_mysql'
-$env:COMMERCE_AUTH_USERNAME = 'admin'
-$env:COMMERCE_AUTH_PASSWORD = 'elige_una_clave_local'
-$env:COMMERCE_JWT_SECRET = 'secret-key-commerce-jhcp-spring-boot'
-mvn spring-boot:run
-```
+1. Abre [application.properties](src/main/resources/application.properties). Identifica las propiedades `commerce.auth.username` y `commerce.auth.password`: son las credenciales del panel, no las de MySQL. Conserva los valores locales acordados para la práctica.
+2. Identifica `commerce.jwt.secret`, `commerce.jwt.issuer` y `commerce.jwt.ttl-seconds`. La clave se escribe como texto de al menos 32 bytes UTF-8; no tienes que convertirla a Base64. El emisor configurado se usa al crear y validar el token; 900 segundos equivalen a 15 minutos.
+3. Si el archivo ya contiene valores directos para estas propiedades, puedes ejecutar con esa configuración local. Si contiene marcadores como `${COMMERCE_AUTH_PASSWORD}`, define la variable correspondiente en **Run → Edit Configurations → Environment variables**. La tabla anterior sirve como referencia para esta alternativa; no debes configurar el mismo dato de ambas formas para seguir la práctica.
+4. Comprueba la conexión local a `commerce_s03` y detén cualquier otra demo que use el puerto 8080.
+5. Abre [DemoApplication](src/main/java/edu/jhcp/springboot/commerce/DemoApplication.java) y pulsa el triángulo verde junto a `main`. Espera a que la consola confirme el arranque.
+6. Abre la [tienda pública](http://localhost:8080/), el [login y panel](http://localhost:8080/admin.html) o [Swagger UI](http://localhost:8080/swagger-ui.html). Usa las credenciales del panel configuradas en el paso 1.
+7. Después de cambiar las propiedades, detén y vuelve a ejecutar la aplicación. Si cambias la clave de firma, inicia sesión nuevamente: los tokens anteriores ya no se verifican con la nueva clave.
 
-En Bash:
-
-```bash
-export SPRING_DATASOURCE_USERNAME='tu_usuario_mysql'
-export SPRING_DATASOURCE_PASSWORD='tu_clave_mysql'
-export COMMERCE_AUTH_USERNAME='admin'
-export COMMERCE_AUTH_PASSWORD='elige_una_clave_local'
-export COMMERCE_JWT_SECRET='secret-key-commerce-jhcp-spring-boot'
-mvn spring-boot:run
-```
-
-Los procesos ejecutados desde esa terminal heredan sus variables; IntelliJ abierto por separado necesita sus propias variables de ejecución. `.env` no se carga automáticamente. Si regeneras la clave, los tokens firmados con la anterior dejan de verificarse. Para mantenerlos hasta su expiración conserva la misma clave local. Falta de variables o una clave demasiado corta impiden el arranque con un mensaje de configuración.
-
-Abre [tienda pública](http://localhost:8080/), [login y panel](http://localhost:8080/admin.html) y [Swagger UI](http://localhost:8080/swagger-ui.html). Detén la aplicación con Stop en IntelliJ o Ctrl+C en la terminal.
+Los valores de ejemplo son para la práctica local; no publiques credenciales reales. Un archivo `.env` no se carga automáticamente. Una clave vacía o demasiado corta impide el arranque. Para detener la demo pulsa **Stop** en IntelliJ.
 
 ## Ruta de aprendizaje: archivos y resultados
 
@@ -71,6 +57,23 @@ Abre [tienda pública](http://localhost:8080/), [login y panel](http://localhost
 | 8 | [CategoryController](src/main/java/edu/jhcp/springboot/commerce/controller/CategoryController.java) y [CategoryService](src/main/java/edu/jhcp/springboot/commerce/service/CategoryService.java) | CRUD de categorías y conflicto con productos asociados |
 | 9 | [OpenApiConfig](src/main/java/edu/jhcp/springboot/commerce/config/OpenApiConfig.java) | Declarar Bearer para Swagger UI |
 | 10 | [auth.js](src/main/resources/static/js/auth.js), [app.js](src/main/resources/static/js/app.js) y [admin.html](src/main/resources/static/admin.html) | Login, memoria de la pestaña y envío del token |
+
+### Orden para comprender e implementar Spring Security
+
+Sigue este recorrido sobre el código que ya está preparado. Las dependencias aportan las herramientas, las propiedades aportan los valores y la configuración conecta los componentes; el controller define los endpoints.
+
+| Orden | Archivo y elementos | Qué debes identificar |
+| --- | --- | --- |
+| 1. Dependencias | [pom.xml](pom.xml) | Los starters de Security y Resource Server aportan autenticación y soporte JWT. Agregarlos no construye por sí solo nuestro login JSON. |
+| 2. Valores | [application.properties](src/main/resources/application.properties) | `commerce.auth.username/password` definen la cuenta de práctica; `commerce.jwt.secret/issuer/ttl-seconds` definen clave, emisor y vigencia. Son propiedades propias de esta aplicación. |
+| 3. Configuración | [SecurityConfig](src/main/java/edu/jhcp/springboot/commerce/config/SecurityConfig.java) | `@Configuration` identifica la configuración; `@Bean` registra componentes; `@Value` lee las propiedades. Revisa `passwordEncoder`, `userDetailsService`, `authenticationManager`, `jwtKey`, `jwtEncoder`, `jwtDecoder` y `securityFilterChain`, en ese orden. |
+| 4. Login | [AuthController](src/main/java/edu/jhcp/springboot/commerce/controller/AuthController.java), [LoginRequest](src/main/java/edu/jhcp/springboot/commerce/dto/LoginRequest.java) y [AuthService](src/main/java/edu/jhcp/springboot/commerce/service/AuthService.java) | `@RestController`, `@RequestMapping`, `@PostMapping`, `@RequestBody` y `@Valid` reciben y validan el JSON; `@Service` registra el servicio que comprueba las credenciales. |
+| 5. Emisión | [JwtService](src/main/java/edu/jhcp/springboot/commerce/service/JwtService.java) y [TokenResponse](src/main/java/edu/jhcp/springboot/commerce/dto/TokenResponse.java) | `@Service` registra el emisor; `@Value` obtiene emisor y duración. `JwtEncoder` firma y el DTO transporta el token al cliente. |
+| 6. Petición protegida | `securityFilterChain`, `jwtDecoder` y `AuthController.me` | La cadena exige autenticación, el decoder valida el JWT y `@GetMapping` dirige la petición al método que devuelve la identidad. |
+| 7. Errores | [SecurityProblemHandlers](src/main/java/edu/jhcp/springboot/commerce/security/SecurityProblemHandlers.java) y [GlobalExceptionHandler](src/main/java/edu/jhcp/springboot/commerce/exception/GlobalExceptionHandler.java) | `@Component` registra los manejadores de filtros; `@RestControllerAdvice` y `@ExceptionHandler` atienden excepciones del flujo MVC. |
+| 8. Documentación | [OpenApiConfig](src/main/java/edu/jhcp/springboot/commerce/config/OpenApiConfig.java) y anotaciones del controller | `@SecurityScheme` y `@SecurityRequirement` describen Bearer en Swagger UI. No sustituyen las reglas de acceso de SecurityConfig. |
+
+Los constructores reciben los beans necesarios mediante inyección de dependencias. Al existir un único constructor no hace falta escribir `@Autowired`. La tabla de procedencia al final distingue las anotaciones de Spring, Jakarta y Swagger Core.
 
 ## Paso 1. Dependencias del pom
 
@@ -91,23 +94,46 @@ La primera incorpora Spring Security; la segunda incorpora el soporte para recib
 
 **Resource Server** significa que nuestra API protege recursos mediante tokens. Usar ese soporte no implica implementar aquí todos los flujos de OAuth2. El endpoint de login propio es un emisor didáctico, no un servidor completo de autorización OAuth2.
 
-## Paso 2. Registrar los componentes de seguridad
+## Paso 2. ¿Quién llama a SecurityConfig?
 
-`@Configuration` pertenece a Spring y marca la clase de configuración. `@Bean` registra el objeto devuelto por un método para que Spring lo gestione e inyecte. Los parámetros de esos métodos reciben beans compatibles. `@Value` obtiene un valor de configuración, como el emisor o la duración.
+### Del pom al primer login
 
-| Bean | Responsabilidad |
+| Momento | Qué ocurre en esta demo |
 | --- | --- |
-| PasswordEncoder | BCryptPasswordEncoder genera hashes y compara contraseñas con matches |
-| UserDetailsService | InMemoryUserDetailsManager encuentra nuestra cuenta de práctica en memoria Java; no es una base H2 |
-| AuthenticationManager | ProviderManager delega en DaoAuthenticationProvider la comprobación de credenciales |
-| SecretKey | Material criptográfico para HS256, obtenido de la variable local |
-| JwtEncoder | NimbusJwtEncoder genera el JWT firmado |
-| JwtDecoder | NimbusJwtDecoder valida la firma y los claims configurados |
-| SecurityFilterChain | Define las rutas permitidas y autenticadas y el tratamiento de errores |
+| 1. Al importar el `pom.xml` | Maven incorpora las bibliotecas. `spring-boot-starter-security` aporta las herramientas de autenticación y `spring-boot-starter-security-oauth2-resource-server` aporta el soporte para recibir y verificar el Bearer JWT. |
+| 2. Al arrancar la aplicación | Spring descubre `SecurityConfig` por `@Configuration`. Al procesar los métodos `@Bean`, crea los objetos que necesita la aplicación. Por ejemplo, `passwordEncoder()` devuelve el objeto que sabe comprobar contraseñas con BCrypt. |
+| 3. Al conectar los objetos | Spring entrega el directorio de usuarios y el encoder al método `authenticationManager(...)`. Ese método construye el proveedor y devuelve el manager. Spring inyecta el manager y `JwtService` en el constructor de `AuthService`, y entrega ese servicio al constructor de `AuthController`. |
+| 4. Al enviar `POST /api/auth/login` | El controller recibe el DTO validado y llama a `authService.login(request)`. El servicio utiliza el manager ya creado. Si las credenciales coinciden, pide a `JwtService` que emita el token y devuelve el resultado al controller. |
 
-**Hash:** transformación para comprobar contraseñas sin guardar la contraseña original en el directorio de usuarios. BCrypt añade salt; dos hashes de la misma contraseña pueden ser diferentes. No compares los hashes generados como cadenas: usa PasswordEncoder.matches. El hash de contraseña y la clave de firma JWT tienen propósitos distintos.
+**Obsérvalo en IntelliJ.** Antes de arrancar en modo Debug, coloca un breakpoint en `return new ProviderManager(provider)` de `SecurityConfig` y otro en la llamada a `authenticationManager.authenticate(...)` de `AuthService.login`. Arranca, continúa con **Resume** y envía dos logins desde Postman. En una misma ejecución de la demo, el primer punto se alcanza una vez durante el arranque. El segundo se alcanza con cada login válido en formato, incluso si la contraseña es incorrecta. Así puedes ver cuándo Spring **crea** el objeto y cuándo el servicio **lo usa**.
 
-Spring Boot activa la infraestructura web de seguridad mediante auto-configuración al encontrar las dependencias. Nuestra demo declara SecurityFilterChain y no necesita repetir `@EnableWebSecurity`. Esa anotación pertenece a Spring Security y activa explícitamente esa infraestructura cuando la configuración no la proporciona, como en un contexto de pruebas sin Boot. Ninguna anotación aislada crea todo el login.
+Para seguir las clases de Spring Security en el depurador, toma como ejemplo un estudiante que envía su usuario y contraseña. `UsernamePasswordAuthenticationToken.unauthenticated(...)` reúne los datos de ese intento. El servicio llama a `authenticate` a través de la interfaz `AuthenticationManager`. En esta demo, detrás de la interfaz hay un `ProviderManager` que entrega el intento a `DaoAuthenticationProvider`. El proveedor busca la cuenta en `InMemoryUserDetailsManager` y pide a `BCryptPasswordEncoder` que compare la contraseña recibida con el hash guardado. Si coincide, devuelve una identidad comprobada que `JwtService` puede usar como sujeto del JWT.
+
+Abre [SecurityConfig.java](src/main/java/edu/jhcp/springboot/commerce/config/SecurityConfig.java). Al arrancar, **Spring llama a los métodos de configuración** para crear objetos y guardarlos en su contexto. Cuando llega un login, **AuthController llama a AuthService**. El servicio ya recibió los objetos preparados al arrancar. Puedes reconocer aquí la inversión de control de la sesión 02.
+
+| Anotación de Spring Framework | Qué ocurre en esta demo |
+| --- | --- |
+| `@Configuration` | Permite que el escaneo iniciado desde la aplicación descubra esta clase y procese su configuración. Lo necesario es registrar la clase en el contexto. Aquí se usa esta anotación porque el proyecto confía en el escaneo. Si la quitas sin registrar la clase de otra forma, se pierde esta configuración propia. |
+| `@Bean` | Cada método anotado indica cómo fabricar un objeto que Spring podrá entregar a otros componentes. Por ejemplo, en `jwtEncoder(SecretKey key)`, Spring entrega la clave creada por `jwtKey`. Resuelve las dependencias por tipo, independientemente del orden en que leas los métodos. |
+| `@Value` | Spring resuelve una propiedad y pasa su valor al parámetro. Por ejemplo, `@Value("${commerce.jwt.issuer}") String issuer` recibe el emisor de la configuración de la aplicación. |
+
+**Primera lectura en clase.** Sigue tres preguntas en el archivo. ¿Quién comprueba la contraseña? Los primeros tres métodos. ¿Quién firma y quién verifica el JWT? Los tres siguientes. ¿Qué peticiones exigen ese JWT? El último método. Spring Boot ya activa la infraestructura web de seguridad en esta demo.
+
+### La cuenta y la contraseña
+
+1. **`passwordEncoder()` devuelve un `BCryptPasswordEncoder`.** Al preparar la cuenta se llama a `encode(password)`, que produce un hash con una sal aleatoria. Al iniciar sesión se usa `matches(contraseñaRecibida, hashGuardado)`. Así puede comprobarse la contraseña aunque dos llamadas a `encode` produzcan hashes diferentes.
+2. **`userDetailsService(...)` prepara la cuenta del panel.** Recibe el encoder y los valores de usuario y contraseña. Rechaza valores en blanco. `User.withUsername(username)` inicia la construcción de la cuenta, `.password(...)` recibe el hash y `.authorities("CATALOG_USER")` asigna una etiqueta de permiso. `.build()` construye el usuario. `InMemoryUserDetailsManager` lo conserva en memoria y permite buscarlo por nombre. Esto permite practicar el login sin crear una tabla de usuarios. Ninguna ruta de esta sesión comprueba específicamente `CATALOG_USER`: las escrituras exigen una identidad autenticada. La etiqueta tampoco se incluye en el JWT emitido por esta demo.
+3. **`authenticationManager(...)` conecta la búsqueda con la comprobación.** `new DaoAuthenticationProvider(users)` recibe el directorio donde buscar la cuenta. `setPasswordEncoder(encoder)` indica cómo comprobar la contraseña. El nombre *Dao* no obliga a usar MySQL: aquí el directorio está en memoria. `new ProviderManager(provider)` devuelve la implementación de `AuthenticationManager` que delegará cada intento de login al proveedor configurado.
+
+### La clave, el emisor y el verificador del JWT
+
+4. **`jwtKey(secret)` prepara una clave compartida.** Lee `commerce.jwt.secret`, obtiene sus bytes UTF-8 y rechaza texto en blanco o de menos de 32 bytes. `new SecretKeySpec(bytes, "HmacSHA256")` representa esos mismos bytes como una clave de Java asociada al algoritmo HMAC-SHA256. La firma se calcula después, cuando se emite un token.
+5. **`jwtEncoder(key)` proporciona el objeto que firma.** Lee `new NimbusJwtEncoder(new ImmutableSecret<>(key))` de dentro hacia fuera. `new ImmutableSecret<>(key)` presenta la clave al componente de Nimbus que necesita una fuente de claves. `new NimbusJwtEncoder(...)` construye el encoder de Spring Security con esa fuente. Más tarde, `JwtService.issue` lo usará para firmar los datos del usuario autenticado.
+6. **`jwtDecoder(key, issuer)` prepara la verificación.** `withSecretKey(key)` usa la misma clave compartida y `macAlgorithm(HS256)` fija el algoritmo aceptado. Su `build()` crea el decoder. Después, `setJwtValidator(...)` combina tres comprobaciones que se aplicarán al recibir el token: `JwtTimestampValidator(Duration.ZERO)` comprueba expiración y, si existe, el inicio de validez, sin segundos de tolerancia. `JwtIssuerValidator(issuer)` exige el emisor configurado. `JwtClaimValidator("exp", ...)` exige que exista la fecha de expiración. El decoder verifica también la firma. En el paso 5 puedes seguir la emisión del token que luego pasará por estas comprobaciones.
+
+### Las reglas de acceso
+
+7. **`securityFilterChain(http, errors)` construye la cadena de filtros.** Spring proporciona `HttpSecurity`, el objeto que permite describir la seguridad HTTP, y `SecurityProblemHandlers`, que escribe las respuestas de error. El método devuelve una `SecurityFilterChain` al arrancar. Spring Security ejecuta sus filtros cuando llega cada petición, antes del controller. El [detalle línea por línea](#cómo-leer-securityfilterchain-línea-por-línea) está junto a los ejemplos de peticiones del paso 6.
 
 ## Paso 3. Recibir los parámetros del login
 
@@ -122,19 +148,112 @@ El endpoint público es **POST /api/auth/login**. Recibe JSON en el cuerpo, no p
 
 `@RestController` registra un controller con respuestas en el cuerpo. `@RequestMapping` fija `/api/auth`; `@PostMapping` añade `/login`. `@RequestBody` convierte el JSON a LoginRequest y `@Valid` aplica sus restricciones. `@NotBlank` impide textos vacíos y `@Size` limita la longitud. El límite de contraseña de esta práctica evita entradas largas; usa una contraseña local ASCII dentro de ese límite, teniendo presente que BCrypt limita la entrada por bytes.
 
+En [LoginRequest.java](src/main/java/edu/jhcp/springboot/commerce/dto/LoginRequest.java) hay dos tipos de anotaciones sobre cada argumento:
+
+| Campo | Qué comprueba Jakarta Validation cuando el controller usa `@Valid` | Qué describe `@Schema` en OpenAPI |
+| --- | --- | --- |
+| `username` | `@NotBlank` rechaza un valor ausente, vacío o compuesto solo por espacios. `@Size(max = 80)` comprueba la longitud del texto Java. | `example = "admin"` muestra un ejemplo en Swagger UI. El usuario debe enviar el nombre de su cuenta. |
+| `password` | `@NotBlank` exige contenido y `@Size(max = 72)` limita la longitud del texto Java. Con caracteres multibyte esta medida puede diferir del límite en bytes de BCrypt. | `format = "password"` indica a las herramientas que se trata de una contraseña y permite enmascarar su entrada. `accessMode = Schema.AccessMode.WRITE_ONLY` documenta que el cliente puede enviarla y que debe omitirse de las respuestas. |
+
+`@Schema` pertenece a Swagger Core y describe el contrato. En Java, la respuesta del login omite la contraseña porque el controller devuelve un `TokenResponse` con solo tres campos. Una contraseña incorrecta pero con formato válido pasa la validación del DTO. La comprobación de identidad ocurre en el paso 4.
+
 LoginRequest es un **record de Java**: declara datos inmutables con constructor y accesores generados, llamados `username()` y `password()`. No es una entidad JPA. TokenResponse y UserResponse también usan record para DTO pequeños. No imprimas LoginRequest: el toString generado contiene sus valores.
 
 Un JSON inválido o campos vacíos se rechazan antes de ejecutar la autenticación. El advice de sesión 07 devuelve 400 y, si corresponde, mensajes por campo.
 
+### Dónde están los endpoints de la carpeta «02 — Autenticación»
+
+La colección tiene **tres peticiones de ejemplo, pero solo dos endpoints**. «Credenciales incorrectas» vuelve a llamar al mismo login con otros datos; no existe un controller de login incorrecto.
+
+| Petición en Postman | Método y ruta | Implementación | ¿Necesita token? |
+| --- | --- | --- | --- |
+| Login — guardar token local | `POST /api/auth/login` | `AuthController.login(LoginRequest request)` | No; comprueba usuario y contraseña del cuerpo |
+| Mi identidad | `GET /api/auth/me` | `AuthController.me(Authentication authentication)` | Sí; envía Bearer |
+| Credenciales incorrectas | `POST /api/auth/login` | El mismo método `login`, con credenciales inválidas | No; se espera 401 |
+
+Los dos métodos están en [AuthController.java](src/main/java/edu/jhcp/springboot/commerce/controller/AuthController.java), dentro de `src/main/java/edu/jhcp/springboot/commerce/controller/`.
+
+### Cómo se construye POST /api/auth/login
+
+Este fragmento muestra las anotaciones funcionales del código existente; las anotaciones de documentación se omiten aquí para concentrarte en el flujo:
+
+```java
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+    private final AuthService authService;
+
+    public AuthController(AuthService authService) {
+        this.authService = authService;
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
+        TokenResponse token = authService.login(request);
+        return ResponseEntity.ok(token);
+    }
+    // El mismo controller también contiene me, explicado en el paso 6.
+}
+```
+
+1. `@RequestMapping("/api/auth")` y `@PostMapping("/login")` se combinan para formar `/api/auth/login`. El método HTTP es POST.
+2. En `SecurityConfig.securityFilterChain`, el matcher de ese POST usa `permitAll()`: permite intentar el login sin token previo. Esto no significa que cualquier contraseña sea aceptada.
+3. `@RequestBody` convierte el JSON en [LoginRequest](src/main/java/edu/jhcp/springboot/commerce/dto/LoginRequest.java). `@Valid` comprueba `@NotBlank` y `@Size`: usuario de hasta 80 caracteres y contraseña de hasta 72, con la precaución de bytes de BCrypt explicada arriba.
+4. Spring proporciona `AuthService` al constructor. `authService.login(request)` delega la comprobación de credenciales al servicio descrito en el paso 4.
+5. Si la comprobación tiene éxito, `JwtService.issue` genera el token y devuelve un [TokenResponse](src/main/java/edu/jhcp/springboot/commerce/dto/TokenResponse.java).
+6. `ResponseEntity.ok(token)` devuelve HTTP **200 OK** con el DTO en el cuerpo. Spring MVC lo convierte a JSON. Si las credenciales son incorrectas, el servicio lanza una excepción y el manejador devuelve **401** antes de llegar al `return` del controller.
+
+**Compruébalo en Postman.** Envía un login correcto y busca `accessToken` en **Body**. En **Headers**, abre `Cache-Control` y localiza la directiva `no-store`: Spring Security la añade para indicar a las cachés que eviten guardar la respuesta. Repite con una contraseña incorrecta y comprueba el estado 401.
+
+Con duración configurada en 900 segundos, el cuerpo tiene esta forma (el token mostrado es un marcador, no uno utilizable):
+
+```json
+{
+  "accessToken": "<JWT generado por la aplicación>",
+  "tokenType": "Bearer",
+  "expiresIn": 900
+}
+```
+
+### Probar login y credenciales incorrectas en Postman
+
+1. Importa la [colección](commerce-s08.postman_collection.json). Configura `baseUrl` como `http://localhost:8080` y las variables locales `username` y `password` con la cuenta del panel.
+2. Abre **02 — Autenticación → Login — guardar token local**. En **Authorization** usa **No Auth**. En **Body → raw → JSON** se envían `username` y `password`; el encabezado es `Content-Type: application/json`.
+3. Pulsa **Send**. Debes recibir 200 y los tres campos anteriores. El script posterior a la respuesta guarda `accessToken` en la variable de colección `token` cuando el estado es 200; si ese login falla, elimina esa variable.
+4. Abre **Credenciales incorrectas**. La colección envía un usuario inexistente y una contraseña incorrecta al mismo endpoint. Debes recibir 401 y `detail: "Usuario o contraseña incorrectos."`, sin token nuevo.
+5. Revisa [GlobalExceptionHandler.handleAuthentication](src/main/java/edu/jhcp/springboot/commerce/exception/GlobalExceptionHandler.java): `@ExceptionHandler(AuthenticationException.class)` transforma el fallo del servicio en ProblemDetail con HTTP 401 y encabezado `WWW-Authenticate: Bearer`.
+
+La petición separada «Credenciales incorrectas» comprueba el 401, pero no elimina el token guardado por un login exitoso anterior. Fallar otro intento de login no revoca un JWT ya emitido. Un cuerpo con campos vacíos produce **400 de validación**, distinto de **401 por credenciales incorrectas**.
+
 ## Paso 4. Comprobar credenciales antes de emitir
 
-AuthService crea una solicitud `UsernamePasswordAuthenticationToken.unauthenticated(...)`. Esta clase representa una solicitud de autenticación con usuario y contraseña; pese a llamarse Token, **no es el JWT** que se enviará al navegador.
+Abre [AuthService.java](src/main/java/edu/jhcp/springboot/commerce/service/AuthService.java). Spring entrega dos colaboradores a su constructor: `AuthenticationManager` para comprobar las credenciales y `JwtService` para emitir el JWT. El controller llama a `login(LoginRequest request)` y recibe un `TokenResponse` si el intento tiene éxito.
 
-AuthenticationManager.authenticate consulta UserDetailsService y comprueba la contraseña con PasswordEncoder. Si todo coincide, devuelve un Authentication autenticado. Si falla, lanza AuthenticationException y no se ejecuta la emisión.
+1. **Preparar el intento.** `UsernamePasswordAuthenticationToken.unauthenticated(request.username(), request.password())` reúne los dos valores recibidos en un objeto de Spring Security marcado como pendiente de autenticación. En este punto cualquiera pudo escribir ese nombre.
+2. **Buscar la cuenta y comprobar la contraseña.** `authenticationManager.authenticate(...)` recibe ese intento. `AuthenticationManager` es una interfaz funcional porque declara un único método abstracto, `authenticate`. El objeto inyectado es el `ProviderManager` construido en el paso 2. Delega en `DaoAuthenticationProvider`, que busca el usuario mediante `UserDetailsService.loadUserByUsername` y comprueba la contraseña con `PasswordEncoder.matches`. Aquí ocurre la comparación efectiva.
+3. **Seguir el resultado.** Estas dos líneas de `AuthService.login` muestran dónde se separan los recorridos.
 
-El servicio pasa a JwtService la identidad comprobada. No firma un username arbitrario enviado por el cliente. Usuario desconocido y contraseña incorrecta reciben el mismo 401: «Usuario o contraseña incorrectos».
+```java
+Authentication authenticated = authenticationManager.authenticate(attempt);
+return jwtService.issue(authenticated);
+```
 
-**Comprobación:** coloca un breakpoint después de authenticate. Una contraseña incorrecta debe impedir que se llegue a JwtService.issue.
+Si la contraseña coincide, el proveedor devuelve la identidad comprobada a través de `ProviderManager`. La primera línea la asigna a `authenticated`. La segunda la usa para emitir el JWT y el controller devuelve **200 OK**.
+
+**¿Cómo se llega al 401 si el servicio no tiene un `throw` ni un `catch`?**
+
+1. Si `PasswordEncoder.matches(...)` devuelve `false`, **`DaoAuthenticationProvider` lanza `BadCredentialsException`**.
+2. En esta demo, `ProviderManager` tiene un único proveedor. Su llamada a `authenticate(attempt)` termina con esa excepción. Java interrumpe la primera línea antes de asignar `authenticated` y sale del servicio. Se omiten tanto la emisión del JWT como el `return ResponseEntity.ok(token)` del controller.
+3. Spring MVC busca un manejador para la excepción. Como `BadCredentialsException` hereda de `AuthenticationException`, selecciona el método anotado con `@ExceptionHandler(AuthenticationException.class)` en [GlobalExceptionHandler](src/main/java/edu/jhcp/springboot/commerce/exception/GlobalExceptionHandler.java). Ese método construye el **401** con el mensaje «Usuario o contraseña incorrectos.». Un usuario desconocido recibe el mismo mensaje.
+
+En Java, `var` permite al compilador deducir el tipo de una variable local. En este método usamos tipos explícitos para seguir los tres pasos: `UsernamePasswordAuthenticationToken attempt` contiene el intento inicial, `Authentication authenticated` contiene el resultado verificado y `jwtService.issue(authenticated)` devuelve un `TokenResponse`.
+
+**Compruébalo en IntelliJ con dos intentos.** Ejecuta la demo en **Debug**. Coloca un breakpoint en `return jwtService.issue(authenticated)` de `AuthService.login` y otro en la línea `return ResponseEntity.status(401)` de `GlobalExceptionHandler.handleAuthentication`. En Postman usa `POST /api/auth/login` con el mismo usuario del panel en ambos intentos.
+
+| Contraseña enviada | Dónde se detiene IntelliJ | Qué observar y cómo comprobar la respuesta |
+| --- | --- | --- |
+| La correcta | En `jwtService.issue(authenticated)` | Evalúa `authenticated.getName()` con **Alt+F8**. Verás el usuario que acaba de comprobar Spring. Pulsa **Resume** y comprueba que Postman recibe **200** y un `accessToken`. |
+| Una incorrecta y no vacía | En `handleAuthentication` | En **Variables**, inspecciona el tipo real de `exception`: verás `BadCredentialsException`. Pulsa **Resume** y comprueba que Postman recibe **401** con el mensaje genérico. En este intento el breakpoint de emisión del JWT no se alcanza. |
 
 ## Paso 5. Generar el JWT desde Java
 
@@ -169,13 +288,13 @@ String token = encoder.encode(JwtEncoderParameters.from(header, claims))
 
 - **Instant** pertenece a Java y representa un instante. `now` se toma una sola vez para calcular emisión y expiración.
 - **JwtClaimsSet** pertenece a Spring Security y construye las afirmaciones o claims.
-- **sub** identifica al usuario verificado; **iss** identifica a nuestro emisor, `commerce-api-s08`.
+- **sub** identifica al usuario verificado; **iss** identifica al emisor configurado en `commerce.jwt.issuer` (por ejemplo, `commerce-api`).
 - **iat** es la fecha de emisión y **exp** la expiración, representadas en JWT como segundos desde el inicio de la época Unix. `expiresIn` de la respuesta es una duración en segundos.
 - **JwsHeader** y **MacAlgorithm.HS256** indican explícitamente el algoritmo. No permitimos que el cliente elija uno diferente en el decoder.
 - **JwtEncoderParameters.from** reúne encabezado y claims. `encode` delega la firma a NimbusJwtEncoder; `getTokenValue` devuelve la cadena compacta.
 - En SecurityConfig, `ImmutableSecret` de Nimbus proporciona la clave a ese encoder. SecretKey y SecretKeySpec son tipos criptográficos de Java; no calculamos el HMAC manualmente.
 
-El backend responde con `accessToken`, `tokenType: "Bearer"` y `expiresIn: 900`. El header `Cache-Control: no-store` solicita no almacenar la respuesta de login en cachés.
+El backend responde con `accessToken`, `tokenType: "Bearer"` y `expiresIn: 900`.
 
 HS256 usa la misma clave para firmar y verificar. Nuestra configuración recibe **texto directo**, sin exigir Base64. En SecurityConfig, `secret.getBytes(StandardCharsets.UTF_8)` convierte ese texto a bytes y SecretKeySpec los entrega al algoritmo HmacSHA256. La clave debe tener al menos 32 bytes UTF-8 y no estar en blanco. Con caracteres ASCII, cada carácter ocupa un byte; letras acentuadas pueden ocupar más de uno.
 
@@ -222,15 +341,69 @@ No se envía la contraseña otra vez. No pongas el token en la URL. En un despli
 
 Solo después de validar la autenticación la petición llega al controller. En `/api/auth/me`, el parámetro Authentication lo proporciona Spring; `getName()` usa la identidad autenticada. No buscamos el usuario MySQL de conexión.
 
-### Configuraciones que debes comprender
+### Cómo se construye GET /api/auth/me («Mi identidad»)
 
-- **STATELESS:** Spring Security no usa una sesión HTTP para recordar el login. Cada petición protegida presenta su token.
-- **formLogin y httpBasic desactivados:** usamos nuestro JSON de login y Bearer, sin formulario automático ni autenticación Basic del navegador.
-- **requestCache desactivado:** no guardamos peticiones para redirigir tras un login de formulario.
-- **logout desactivado en filtros:** el frontend elimina el token local. No hay endpoint de revocación.
-- **CSRF desactivado en este diseño:** la API no autentica con cookies enviadas automáticamente, sino con un encabezado Bearer explícito. No es una receta universal; si se introducen cookies de autenticación hay que revisar esta decisión.
-- **DispatcherType.ERROR permitido:** permite el despacho interno del contenedor a su tratamiento de error; no publica libremente todas las rutas.
-- **CORS:** no se configura porque página y API tienen el mismo origen. Se estudiará en sesión 09.
+En el mismo [AuthController](src/main/java/edu/jhcp/springboot/commerce/controller/AuthController.java) está implementado:
+
+```java
+@GetMapping("/me")
+@SecurityRequirement(name = "bearerAuth")
+@Operation(summary = "Consultar mi identidad",
+        description = "Requiere token válido. No devuelve contraseñas ni el token.")
+@ApiResponse(responseCode = "200", description = "Usuario autenticado", useReturnTypeSchema = true)
+public UserResponse me(Authentication authentication) {
+    return new UserResponse(authentication.getName());
+}
+```
+
+1. `@GetMapping("/me")` se combina con `/api/auth` de la clase. No recibe JSON ni username por URL: consulta quién hizo la petición autenticada.
+2. Esta ruta no coincide con los permisos públicos del catálogo. Por eso cae en `.requestMatchers("/api/**").authenticated()` de SecurityConfig.
+3. Los filtros extraen el Bearer y el `JwtDecoder` valida firma, emisor y vigencia antes de ejecutar `me`.
+4. Durante el login, [JwtService.issue](src/main/java/edu/jhcp/springboot/commerce/service/JwtService.java) escribe el nombre comprobado en el campo `sub` del JWT mediante `.subject(authenticated.getName())`. Cuando llega el GET con ese JWT, Spring Security deja la identidad validada en el contexto de seguridad de la petición. Spring MVC la entrega al parámetro `authentication` del método `me`. En esta demo, `authentication.getName()` toma su valor de `sub`.
+5. [UserResponse](src/main/java/edu/jhcp/springboot/commerce/dto/UserResponse.java) contiene únicamente `username`. La respuesta es HTTP 200 y, si la cuenta usada es admin, `{"username":"admin"}`. No se renueva ni se devuelve otro token.
+6. `@SecurityRequirement(name = "bearerAuth")` pertenece a Swagger Core. El nombre enlaza esta operación con el esquema HTTP Bearer declarado mediante `@SecurityScheme` en [OpenApiConfig](src/main/java/edu/jhcp/springboot/commerce/config/OpenApiConfig.java). Así Swagger UI indica que «Mi identidad» requiere un token y puede enviarlo si lo introduces en **Authorize**. Spring Security aplica la regla de acceso descrita en el punto 2 y verifica el token en el punto 3.
+
+**Comprueba en IntelliJ de dónde sale el nombre.**
+
+1. Ejecuta la demo en **Debug** y coloca un breakpoint en la línea de `AuthController.me` que contiene `return new UserResponse(authentication.getName())`.
+2. En Postman ejecuta **Login — guardar token local** con tu cuenta y luego **Mi identidad**. Al detenerte en el breakpoint, observa en **Variables** que el objeto `authentication` es de tipo `JwtAuthenticationToken`.
+3. Abre **Evaluate Expression** (`Alt+F8` en Windows) y evalúa `authentication.getName()`. Después evalúa `((org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken) authentication).getToken().getClaimAsString("sub")`. La segunda expresión accede al JWT de esa misma petición y lee directamente el campo `sub`. La conversión de tipo permite acceder al método `getToken()` desde el depurador.
+4. Compara los resultados. Si entraste como `admin`, ambos muestran `"admin"`. Pulsa **Resume** y observa en Postman el JSON `{"username":"admin"}`: el método copió ese nombre al DTO de respuesta.
+
+En Postman, abre **Mi identidad → Authorization**. Esta petición **hereda la autorización de la colección**: la colección define **Bearer Token** con `{{token}}`. Por eso no necesita una configuración duplicada en cada GET protegido, y un arreglo `header` vacío en el JSON de la colección no significa que se envíe sin autorización. Después de un login correcto, ejecuta la petición y comprueba el encabezado efectivo `Authorization: Bearer ...` en la consola de Postman.
+
+Para comparar, cambia temporalmente esta petición a **No Auth**: obtendrás 401. Restaura **Inherit auth from parent** para volver a recibir 200 con un token vigente. Con token ausente o inválido no se ejecuta `me`: responde [SecurityProblemHandlers.commence](src/main/java/edu/jhcp/springboot/commerce/security/SecurityProblemHandlers.java), antes de llegar al controller.
+
+### ¿Por qué algunos GET no llevan Authorization?
+
+**La protección depende de la ruta y la regla configurada, no únicamente del verbo HTTP.** Los GET de productos y categorías son públicos para que cualquier visitante vea la tienda. En cambio, GET `/api/auth/me` es privado porque consulta la identidad. POST `/api/auth/login` es público para poder iniciar sesión; POST, PUT y DELETE del catálogo son privados porque modifican datos.
+
+Recorrido para depurar: coloca breakpoints en `AuthController.login`, `AuthService.login`, `JwtService.issue` y `AuthController.me`. El login válido pasa por los tres primeros; consultar la identidad con Bearer válido llega a `me` sin emitir otro JWT. Con contraseña incorrecta se ejecuta `GlobalExceptionHandler.handleAuthentication`; con token inválido se ejecuta `SecurityProblemHandlers.commence` y no se alcanza `me`.
+
+### Cómo leer securityFilterChain línea por línea
+
+Para la primera lectura, localiza `authorizeHttpRequests` (quién puede entrar), `STATELESS` (cada petición protegida presenta su token) y `oauth2ResourceServer(...jwt...)` (quién verifica el Bearer). Para predecir el resultado de una petición, busca la **primera regla que coincida** con su método y ruta.
+
+| Llamada, en el orden del archivo | Efecto en Commerce API |
+| --- | --- |
+| `csrf(AbstractHttpConfigurer::disable)` | Desactiva la protección frente a solicitudes falsificadas que aprovechan credenciales enviadas automáticamente por el navegador. Aquí la aplicación envía el Bearer explícitamente en un encabezado. Una aplicación que autentique mediante cookies requiere revisar esta decisión. |
+| `sessionManagement(...STATELESS)` | Spring Security no crea ni usa una sesión HTTP para recordar la identidad. Aunque el login anterior haya sido exitoso, la siguiente petición protegida debe enviar el Bearer. |
+| `requestCache(...disable)` | Evita guardar la petición inicial para reproducirla después del login. El cliente recibe el error y decide si vuelve a enviarla. |
+| `formLogin(...disable)` | Desactiva el mecanismo de formulario de Spring Security. El panel usa nuestro POST con JSON. |
+| `httpBasic(...disable)` | Desactiva la autenticación HTTP Basic. El cliente usa Bearer en las operaciones protegidas. |
+| `logout(...disable)` | Desactiva el endpoint de logout provisto por los filtros. El botón del panel elimina la copia del token en la pestaña. |
+| `authorizeHttpRequests(access -> ...)` | Abre la lista ordenada de reglas de acceso. `access -> ...` es una lambda de Java que configura esas reglas. |
+| `dispatcherTypeMatchers(ERROR).permitAll()` | Permite al contenedor despachar internamente un error para que se produzca su respuesta. |
+| Primer grupo de `requestMatchers(GET, ...).permitAll()` | Permite abrir la tienda, el HTML del panel, CSS, JavaScript, imágenes y documentación de Swagger. Abrir el HTML por sí solo no autoriza una escritura. |
+| `requestMatchers(POST, "/api/auth/login").permitAll()` | Permite enviar credenciales para obtener el primer token. |
+| GET de productos y categorías con `permitAll()` | Permite consultar el catálogo y sus filtros sin iniciar sesión. |
+| `requestMatchers("/api/**").authenticated()` | Exige una identidad válida para las demás peticiones de la API, incluidas las escrituras y el GET de identidad. |
+| `anyRequest().denyAll()` | Deniega cualquier petición que no haya coincidido con una regla anterior. |
+| `exceptionHandling(...)` | Conecta los errores generales de seguridad con `errors`. `authenticationEntryPoint` produce 401 cuando falta autenticación válida y `accessDeniedHandler` produce 403 cuando se deniega el acceso. |
+| `oauth2ResourceServer(resource -> resource.jwt(jwt -> { }) ...)` | Activa el procesamiento de Bearer JWT con el bean `JwtDecoder`. El cuerpo vacío de la lambda indica que aquí se usa la configuración JWT ya disponible. Los dos handlers de este bloque conectan también los fallos del procesamiento Bearer con el mismo formato de error. |
+| `build()` | Completa el patrón *builder* de `HttpSecurity`: reúne la configuración y los filtros y devuelve la cadena ejecutable. La comprobación de usuario, contraseña o JWT ocurre más tarde, cuando llega una petición. |
+
+**¿Son obligatorias todas las líneas?** La configuración depende del comportamiento que necesite cada aplicación. En esta demo las reglas públicas y protegidas, el soporte Bearer y el decoder permiten demostrar el control de acceso. `STATELESS` expresa cómo se recuerda la identidad entre peticiones. Las líneas del formulario, Basic, logout y caché explicitan decisiones sobre mecanismos alternativos. Los handlers propios conservan el formato ProblemDetail de la sesión 07. Para una explicación corta, sigue un GET público y luego `GET /api/auth/me` con y sin token. Así puedes enseñar las decisiones principales y consultar los demás ajustes cuando aparezca su efecto.
 
 ## Paso 7. Mantener errores consistentes
 
@@ -243,9 +416,33 @@ Solo después de validar la autenticación la petición llega al controller. En 
 | Servicio | Handlers de ResourceNotFoundException y BusinessConflictException | 404 o 409 |
 | Restricción de integridad de MySQL | Handler de DataIntegrityViolationException | 409 seguro, sin publicar SQL |
 
-**AuthenticationEntryPoint** responde cuando se necesita autenticación válida; **AccessDeniedHandler** responde a una denegación de acceso. Ambas interfaces pertenecen a Spring Security; `@Override` pertenece a Java. SecurityProblemHandlers las implementa y escribe ProblemDetail en la respuesta servlet con JsonMapper. Devuelve `WWW-Authenticate: Bearer` en 401.
+### ¿Por qué creamos SecurityProblemHandlers?
 
-Las excepciones que ocurren dentro de los filtros no pasan automáticamente por `@RestControllerAdvice`. La excepción de credenciales incorrectas ocurre en nuestro controller/servicio de login, por eso añadimos un handler específico al advice antes de que su tratamiento genérico la convierta en 500.
+Sigue una petición desde Postman. Primero pasa por los **filtros de Spring Security**, que comprueban si puede continuar. Si continúa, llega al **`DispatcherServlet`**, la entrada de Spring MVC. MVC selecciona el método del controller y, si ocurre una excepción durante ese procesamiento, puede buscar un `@ExceptionHandler` en nuestro `@RestControllerAdvice` (`GlobalExceptionHandler`).
+
+Ahora imagina que envías `GET /api/auth/me` sin token. Los filtros detectan que la ruta exige autenticación y terminan la petición **antes de entregarla al DispatcherServlet**. Por eso MVC nunca invoca `AuthController.me` ni tiene una excepción que enviar al advice. Creamos [SecurityProblemHandlers](src/main/java/edu/jhcp/springboot/commerce/security/SecurityProblemHandlers.java) para que también en ese punto el cliente reciba el JSON `ProblemDetail` que aprendió a leer en la sesión 07.
+
+| Elemento de la clase | Para qué sirve |
+| --- | --- |
+| `@Component` (Spring Framework) | Spring descubre la clase, crea el bean y le inyecta `JsonMapper` por constructor. Después entrega ese bean al parámetro `errors` de `SecurityConfig.securityFilterChain`. |
+| `implements AuthenticationEntryPoint` | Cuando falta una identidad válida, Spring Security llama a `commence(request, response, exception)` con una `AuthenticationException`. Dentro de ese método, la demo añade el encabezado `WWW-Authenticate: Bearer` y llama a `write` pasando **401** como segundo argumento. |
+| `implements AccessDeniedHandler` | Cuando el usuario está autenticado pero una regla le deniega el acceso, Spring Security llama a `handle(request, response, exception)` con una `AccessDeniedException`. Dentro de ese método, la demo llama a `write` pasando **403** como segundo argumento. En esta sesión cualquier usuario autenticado puede administrar el catálogo. |
+| `@Override` | Los nombres y los parámetros de `commence` y `handle` vienen de las interfaces de Spring Security. Con esta anotación, Java comprueba que implementamos sus métodos con la firma correcta. |
+
+**¿De dónde sale el estado que ves en Postman?** Spring Security elige el método y le entrega la petición, la respuesta y la excepción. El código de la demo elige el número HTTP dentro de ese método. Por ejemplo, sigue el segundo argumento de esta línea de `commence`:
+
+```java
+write(response, 401, "Autenticación requerida", "Inicia sesión y envía un token válido y vigente.");
+```
+
+Al entrar en `private void write(HttpServletResponse response, int status, String title, String detail)`, el parámetro `status` vale `401`. Si llegas desde `handle`, vale `403`. **Ambos métodos llaman a `write` porque comparten el trabajo de construir la respuesta.** Este método privado usa `status` para crear el `ProblemDetail` y para fijar el estado HTTP con `response.setStatus(status)`. Luego escribe el cuerpo como JSON de tipo `application/problem+json`. Así el estado que muestra Postman y el campo `status` del cuerpo coinciden en ambos casos.
+
+**¿Quién llama al bean?** En [SecurityConfig](src/main/java/edu/jhcp/springboot/commerce/config/SecurityConfig.java), `.authenticationEntryPoint(errors)` y `.accessDeniedHandler(errors)` conectan ese mismo objeto con los dos tipos de fallo, tanto en el manejo general de la cadena como en el procesamiento Bearer. Al arrancar, Spring conecta los componentes. Durante cada petición, los filtros deciden si deben invocar uno de esos métodos.
+
+**Observa dos respuestas 401 en IntelliJ.** Pon un breakpoint en la primera instrucción de `SecurityProblemHandlers.commence` y otro en el `return` de [GlobalExceptionHandler.handleAuthentication](src/main/java/edu/jhcp/springboot/commerce/exception/GlobalExceptionHandler.java). Ejecuta en **Debug** y prueba en Postman:
+
+1. Envía `GET /api/auth/me` con **No Auth**. Se alcanza `commence` porque falta el Bearer. Pulsa **Resume** y observa el 401.
+2. Envía `POST /api/auth/login` con **No Auth**, un usuario existente y una contraseña incorrecta y no vacía. Esta ruta pública pasa los filtros. El controller llama a `AuthService.login` y el proveedor lanza `BadCredentialsException`. Ahora se alcanza `handleAuthentication` en el advice. Al continuar también obtienes 401, esta vez por un fallo ocurrido durante el login dentro de MVC.
 
 Se conserva `type: about:blank`, un título, status coherente, detail seguro e instance con URN UUID. 401 significa falta de autenticación válida; 403 significa acceso denegado. Estar autenticado no evita errores de validación o negocio. Un 409 no pide volver a iniciar sesión.
 
@@ -254,6 +451,30 @@ Los logs conservan detalles de fallos inesperados con referencia instance. No se
 ## Paso 8. Administrar productos y categorías
 
 La tienda pública solo permite consultar y filtrar. El panel en `/admin.html` contiene login y administración. El HTML es público: descargarlo no da permisos. El backend exige el JWT aunque alguien quite `hidden` o invoque fetch desde Console.
+
+### Crear un producto: ¿quién protege el POST?
+
+En [ProductController.create](src/main/java/edu/jhcp/springboot/commerce/controller/ProductController.java), `@SecurityRequirement(name = "bearerAuth")` documenta en OpenAPI que esta operación espera un token Bearer. El nombre `bearerAuth` le indica a Swagger UI qué esquema de autenticación utilizar. **La regla que decide si la petición puede entrar al controller está en [SecurityConfig.securityFilterChain](src/main/java/edu/jhcp/springboot/commerce/config/SecurityConfig.java).**
+
+Lee los cuatro `requestMatchers` de arriba hacia abajo. **Se aplica la primera regla que coincide con la petición.** Cuando se indica un método HTTP, deben coincidir el método y la ruta. El patrón `/**` incluye las rutas que cuelgan de ese prefijo.
+
+| Orden en SecurityConfig | Qué petición coincide | Qué permite |
+| --- | --- | --- |
+| 1. GET de páginas, recursos y documentación | Por ejemplo, `GET /admin.html` o `GET /swagger-ui.html` | `permitAll()` permite abrirlos sin token. Cargar el HTML del panel y enviar un producto desde él son dos peticiones distintas. |
+| 2. POST del login | `POST /api/auth/login` | `permitAll()` permite enviar las credenciales sin un token previo. El servicio comprueba el usuario y la contraseña para emitir el primer JWT. |
+| 3. GET de productos y categorías | Por ejemplo, `GET /api/products` o `GET /api/products/7` | `permitAll()` permite consultar el catálogo sin iniciar sesión. |
+| 4. Resto de `/api/**` | Cualquier método bajo `/api` que haya pasado las tres reglas anteriores sin coincidencia | `authenticated()` exige una identidad autenticada. Aquí entran tanto `POST /api/products` como `GET /api/auth/me`. |
+
+Sigue ahora **`POST /api/products`**. La primera regla pide GET. La segunda admite POST, pero solo en la ruta del login. La tercera coincide con la ruta de productos, pero pide GET. Por tanto, se aplica la cuarta. Con un JWT válido, cualquier usuario autenticado de esta sesión puede llegar a `create`. Si falta el token, Spring Security devuelve 401 antes de entrar al controller.
+
+**Compruébalo con el mismo POST en IntelliJ y Postman.**
+
+1. Arranca la demo en **Debug**. En `ProductController.create`, coloca el breakpoint en la primera instrucción ejecutable: `ProductResponse created = productService.create(request);`.
+2. En Postman prepara un `POST {{baseUrl}}/api/products` con **Body → raw → JSON**. Por ejemplo, usa `{"name":"Producto de práctica","price":25,"available":false,"categoryId":1}`. Sustituye `1` por un ID existente que hayas visto en `GET /api/categories`.
+3. En **Authorization** selecciona **No Auth** y pulsa **Send**. Obtendrás **401**. El breakpoint no se alcanza y el producto no se crea.
+4. Ejecuta el login de la colección. Regresa al mismo POST y selecciona **Bearer Token** con `{{token}}`. Conserva el mismo cuerpo y pulsa **Send**. Con un JWT vigente, IntelliJ se detiene en el breakpoint. Expande `request` en **Variables** para ver los datos del producto antes de guardarlo. Pulsa **Resume**: Postman recibe **201 Created** y el encabezado `Location` con la ruta del producto creado.
+
+### Administrar categorías
 
 CategoryRequest valida nombre obligatorio y longitud máxima 80. CategoryResponse expone id y name. CategoryService incorpora transacciones de escritura para POST/PUT/DELETE. `existsByCategory_Id` consulta si hay productos antes de eliminar; si los hay lanza BusinessConflictException. La FK de MySQL sigue protegiendo ante concurrencia. No hay borrado en cascada.
 
@@ -299,13 +520,13 @@ Configura username/password localmente y ejecuta carpetas 01 a 05. Login guarda 
 | Elemento | Procedencia | Uso |
 | --- | --- | --- |
 | @Configuration, @Bean, @Value, @Service, @Component | Spring Framework | Registro, configuración e inyección |
-| @RestController, @RequestMapping, @PostMapping, @RequestBody | Spring MVC | Rutas y conversión del cuerpo |
+| @RestController, @RequestMapping, @PostMapping, @GetMapping, @RequestBody | Spring MVC | Rutas y conversión del cuerpo |
 | @ExceptionHandler, @RestControllerAdvice | Spring MVC | Traducir excepciones que llegan al flujo MVC |
 | @Valid, @NotBlank, @Size | Jakarta Validation | Comprobar DTO |
 | @Override, record, Instant, StandardCharsets | Java | Herencia, DTO inmutable, tiempo y codificación |
 | Authentication, PasswordEncoder, SecurityFilterChain | Spring Security | Identidad, contraseñas y control HTTP |
 | JwtEncoder, JwtDecoder, JwtClaimsSet, JwsHeader | Spring Security OAuth2/JOSE | Firma y validación de tokens |
-| @SecurityScheme, @SecurityRequirement, @Schema | Swagger Core | Documentar seguridad y datos en OpenAPI |
+| @SecurityScheme, @SecurityRequirement, @Operation, @ApiResponse, @Schema | Swagger Core | Documentar seguridad y datos en OpenAPI |
 | JsonMapper | Jackson 3 | Convertir ProblemDetail a JSON en la respuesta de filtros |
 
 ## Pruebas y depuración en 60 minutos

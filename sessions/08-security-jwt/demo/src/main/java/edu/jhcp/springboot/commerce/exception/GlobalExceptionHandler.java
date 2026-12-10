@@ -10,6 +10,8 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -47,12 +49,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             MethodArgumentNotValidException exception, HttpHeaders headers,
             HttpStatusCode status, WebRequest request) {
         Map<String, List<String>> errors = new LinkedHashMap<>();
-        for (var error : exception.getBindingResult().getFieldErrors()) {
+        for (FieldError error : exception.getBindingResult().getFieldErrors()) {
             // Un campo puede incumplir varias restricciones. No perdemos mensajes.
             errors.computeIfAbsent(error.getField(), key -> new ArrayList<>())
                     .add(error.getDefaultMessage());
         }
-        var body = new ValidationProblemDetail(
+        ValidationProblemDetail body = new ValidationProblemDetail(
                 problem(status, "Revisa los campos indicados en errors."), errors);
         // Pasamos por la implementación base para conservar el estado y encabezados.
         return super.handleExceptionInternal(exception, body, headers, status, request);
@@ -89,8 +91,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return super.handleExceptionInternal(exception, safeBody, headers, status, request);
     }
 
-    @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
-    public ResponseEntity<ProblemDetail> handleAuthentication(org.springframework.security.core.AuthenticationException exception) {
+    // BadCredentialsException hereda de AuthenticationException y llega aquí desde el login.
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ProblemDetail> handleAuthentication(AuthenticationException exception) {
         // Mensaje idéntico para usuario desconocido y contraseña incorrecta.
         return ResponseEntity.status(401).header("WWW-Authenticate", "Bearer")
                 .body(problem(HttpStatus.UNAUTHORIZED, "Usuario o contraseña incorrectos."));

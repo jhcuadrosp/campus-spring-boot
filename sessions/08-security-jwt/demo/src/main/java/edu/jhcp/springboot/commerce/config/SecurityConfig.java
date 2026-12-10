@@ -28,6 +28,7 @@ import java.time.Duration;
 
 @Configuration
 public class SecurityConfig {
+    // Cuenta de práctica y comprobación de la contraseña durante el login.
     @Bean
     public PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
 
@@ -44,11 +45,13 @@ public class SecurityConfig {
 
     @Bean
     public AuthenticationManager authenticationManager(UserDetailsService users, PasswordEncoder encoder) {
+        // Spring inyecta el directorio de usuarios y el encoder que usará el proveedor.
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(users);
         provider.setPasswordEncoder(encoder);
         return new ProviderManager(provider);
     }
 
+    // Firma del JWT al emitirlo y verificación al recibirlo.
     @Bean
     public SecretKey jwtKey(@Value("${commerce.jwt.secret}") String secret) {
         // La configuración recibe texto: UTF-8 lo convierte a los bytes usados por HS256.
@@ -73,6 +76,7 @@ public class SecurityConfig {
         return decoder;
     }
 
+    // Reglas de acceso que los filtros aplican antes de llegar al controller.
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityProblemHandlers errors) throws Exception {
         return http

@@ -21,6 +21,7 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import tools.jackson.databind.json.JsonMapper;
 import java.time.Instant;
 import java.util.List;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -55,7 +56,7 @@ class SecurityFlowTest {
     String login() throws Exception {
         var response = mvc.perform(post("/api/auth/login").contentType("application/json")
                 .content("{\"username\":\"student\",\"password\":\"test-password-only\"}"))
-                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", containsString("no-store")))
                 .andExpect(jsonPath("$.tokenType").value("Bearer")).andReturn().getResponse();
         return mapper.readTree(response.getContentAsString()).get("accessToken").asText();
     }
