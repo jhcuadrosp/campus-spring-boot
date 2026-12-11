@@ -1,55 +1,14 @@
 # Sesión 09 — Políticas de acceso y CORS
 
-Estado: planificación documental. Duración institucional: **210 minutos**.
+Commerce API abre la tienda a visitantes, identifica a sus clientes y reserva las escrituras del catálogo al administrador. Trabajarás con dos aplicaciones locales: el backend Spring Boot en `localhost:8080` y el frontend con Live Server en `127.0.0.1:5500`.
 
-## Problema empresarial y objetivo
+| Material | Para qué usarlo |
+| --- | --- |
+| [Demo y matriz de acceso](demo/README.md) | Sigue el rol desde el login hasta el controller y prueba CORS en el navegador. |
+| [Frontend](frontend/index.html) | Abre **la carpeta frontend** en VS Code y ejecuta Live Server. |
+| [Colección Postman](demo/commerce-s09.postman_collection.json) | Compara la misma escritura como visitante, cliente y administrador. |
+| [Laboratorios](labs/README.md) | Practica permisos sobre categorías, orígenes permitidos y mensajes de error. |
 
-Aplicar permisos por rol y permitir únicamente orígenes explícitos.
+**Prerrequisitos.** Login JWT de sesión 08, Java 21, Maven 3, MySQL y Live Server. El backend es un proyecto independiente y reutiliza `commerce_s03`. Las escrituras son visibles en las otras demos conectadas a esa base.
 
-## Prerrequisitos
-
-Autenticación JWT de la sesión 08.
-
-## Contenidos y límites
-
-Autorización, roles CUSTOMER/ADMIN, CORS y solicitudes preflight.
-
-No abordar todavía: Despliegue externo y administración avanzada de identidades.
-
-## Secuencia de trabajo
-
-| Bloque | Minutos | Aplicación |
-| --- | ---: | --- |
-| Desarrollo conceptual | 150 | Explicación del tema, problema, análisis y diseño |
-| Práctica | 60 | Demo con implementación, pruebas, depuración y mejora; labs en el tiempo sobrante |
-| **Total** | **210** | |
-
-La demo debe completarse dentro del bloque práctico de 60 minutos. Si termina antes, el resto se utiliza para avanzar en labs; no hay un tiempo mínimo reservado ni obligación de completarlos en clase.
-## Demostración guiada
-
-Restringir escritura del catálogo a ADMIN y configurar un origen local permitido.
-
-Ver [demo/](demo/README.md). El proyecto se implementará en una etapa posterior.
-
-## Laboratorio de práctica
-
-Probar la matriz de acceso y solicitudes desde orígenes permitidos y rechazados.
-
-Ver [labs/](labs/README.md). Avance durante el tiempo sobrante del bloque práctico de 60 minutos. El material inicial y la solución de referencia se distinguirán según las normas; ninguno se genera ahora.
-
-## Criterios de aceptación y evidencia
-
-Se distinguen 401 y 403; las pruebas cubren roles y preflight sin confundir CORS con autenticación.
-
-Entregar un registro breve del resultado, un fallo diagnosticado y una mejora justificada. No exigir herramientas ni conceptos de sesiones posteriores.
-
-## Referencias del curso
-
-- [Convenciones](../../COURSE-CONVENTIONS.md)
-- [Evolución de Commerce API](../../README.md#evolución-de-commerce-api)
-- [Arquitectura](../../README.md#arquitectura-progresiva-de-commerce-api)
-- [Normas de laboratorios](../../README.md#normas-de-laboratorios)
-
-## Material de apoyo
-
-La carpeta docs/ de esta sesión queda vacía, reservada para material futuro.
+En el bloque práctico de **60 minutos**, dedica 5 a predecir la matriz y arrancar, 10 a seguir el rol, 15 al POST y sus tres resultados, 15 a CORS, 10 a depurar el panel y hasta 5 a iniciar un laboratorio. Continúa en casa si necesitas más tiempo.

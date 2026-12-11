@@ -1,13 +1,15 @@
-# Laboratorios — Sesión 09
+# Laboratorios 09 — Roles y orígenes
 
-Estado: planificación; no hay código inicial ni soluciones.
+Trabaja sobre el [backend y frontend de la demo](../demo/README.md). Crea una categoría propia y conserva su ID para la limpieza. Empieza en el tiempo que sobre del bloque práctico de 60 minutos y continúa en casa. Entrega una tabla con petición, identidad u origen, resultado esperado, resultado observado y explicación. Omite contraseñas y tokens en las capturas.
 
-Práctica obligatoria propuesta: Probar la matriz de acceso y solicitudes desde orígenes permitidos y rechazados.
+### 1. ¿Quién puede cambiar el nombre? · 15 minutos
 
-Criterio central: Se distinguen 401 y 403; las pruebas cubren roles y preflight sin confundir CORS con autenticación.
+Una categoría tiene un nombre incorrecto. Créala como ADMIN, predice el resultado de editarla con cada cuenta y usa el mismo PUT para comparar. Tras el intento de CUSTOMER, consulta el recurso por GET y registra el nombre almacenado. Después repite como ADMIN y vuelve a consultar. Explica por qué un 403 deja el registro intacto. Entrega los dos estados y las dos lecturas. Elimina tu categoría vacía al terminar.
 
-Tiempo en clase: únicamente el que sobre tras la demo dentro del bloque práctico de 60 minutos de la [sesión](../README.md). No se garantiza completar los labs en clase; dividirlos en tareas cortas reanudables e indicar cualquier plazo de entrega por separado.
+### 2. Un segundo equipo de frontend · 20 minutos
 
-Al implementar, cada laboratorio tendrá un enunciado en lab-NN-tema/README.md y un proyecto independiente en starter/. La variante solution/ se creará solo mediante solicitud explícita, como proyecto independiente de referencia.
+Amplía la lista de orígenes permitidos para aceptar también el puerto 5501 sin perder 5500. Antes de editar, intenta el login desde 5501 y registra el preflight. Localiza la configuración en el backend, introduce el segundo origen explícito, reinicia y repite desde ambos puertos. Comprueba desde un tercer puerto que el navegador sigue rechazando el acceso. Entrega los encabezados relevantes y distingue el puerto de Live Server del puerto de la API. Restaura los valores de clase.
 
-Usar la [plantilla](../../../README.md#plantilla-de-laboratorio) y las [normas de laboratorios](../../../README.md#normas-de-laboratorios). No exigir conceptos posteriores.
+### 3. Diagnosticar una sesión · 20 minutos
+
+Mejora los avisos del cliente HTTP de la tienda. Una sesión vencida debe invitar a iniciar sesión, una denegación de permisos debe conservar la sesión y un fallo sin respuesta accesible debe sugerir comprobar conexión y origen. Usa Network para distinguir un 403 con ProblemDetail de un preflight rechazado. Para provocar el 403 utiliza un JWT CUSTOMER en una escritura desde el frontend de práctica. Comprueba que el catálogo sigue accesible. Entrega un ejemplo reproducible por caso y explica por qué JavaScript por sí solo no siempre puede distinguir CORS de una caída de red.
